@@ -17,6 +17,7 @@
    LAYOUT: hero, čarobnjak u 4 koraka u jednoj koloni, česta pitanja, kontakt */
 :root{--bg:#fbfaf5;--card:#fff;--ink:#13202d;--muted:#5a6571;--line:#e3dfd3;--sun:#f6b40e;--sun2:#ffd75e;--cell:#173f73;--cell2:#2b5c9e;--ok:#1d7a46;--bad:#b4372f;color-scheme:light}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
 h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
 h1{font-size:clamp(34px,5vw,52px);font-weight:800}
@@ -300,7 +301,7 @@ const CFG = {
   firma: "Sunčani krov",
   adresaFirme: "Sarajevo, Bosna i Hercegovina",
   telefon: "+387 61 000 000",
-  email: "vas-email@primjer.ba",   // OVDJE stavi email na koji stižu prihvaćeni predračuni
+  email: "davidkalabic777@gmail.com",   // OVDJE stavi email na koji stižu prihvaćeni predračuni
   drzave: "ba,hr,rs,me",            // pretraga adresa ograničena na ove države
   mapCentar: [43.92, 17.68], mapZoom: 7,
   maxMB: 5,                          // najveća veličina računa
@@ -546,6 +547,7 @@ $('#prihvati').addEventListener('click', () => {
   for (const k of [1,2,3]) { const g = provjeri(k); if (g) { e4.textContent = g; return; } }
   if (!$('#saglasan').checked) { e4.textContent = 'Označite kvadratić da prihvatate predračun.'; return; }
   if (/primjer\./.test(CFG.email)) { e4.textContent = 'Vlasnik sajta još nije podesio email za prijem (CFG.email).'; return; }
+  if (!/^https?:$/.test(location.protocol)) { e4.textContent = 'Slanje radi samo kad je sajt postavljen na internet (adresa počinje sa http:// ili https://). Iz fajla otvorenog sa računara ili iz pregleda fajla mejl se ne može poslati.'; return; }
   e4.textContent = '';
   const v = trenutna(), s = v.s, p = pin.getLatLng(), ime = $('#ime').value.trim();
   const koord = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
@@ -567,8 +569,17 @@ $('#prihvati').addEventListener('click', () => {
   const f = $('#f');
   f.action = 'https://formsubmit.co/' + encodeURIComponent(CFG.email);
   $('#salje').hidden = false;
-  f.submit();
+  clearTimeout(cekanje);
+  cekanje = setTimeout(() => {
+    $('#salje').hidden = true;
+    e4.textContent = `Slanje nije uspjelo ili traje predugo. Provjerite internet i pokušajte ponovo, ili nas nazovite na ${CFG.telefon}.`;
+  }, 30000);
+  try { f.submit(); }
+  catch (err) { clearTimeout(cekanje); $('#salje').hidden = true; e4.textContent = `Slanje nije uspjelo. Pokušajte ponovo ili nas nazovite na ${CFG.telefon}.`; }
 });
+let cekanje = 0;
+/* kad se klijent vrati dugmetom Nazad, skloni poruku "Šaljem" */
+window.addEventListener('pageshow', () => { clearTimeout(cekanje); $('#salje').hidden = true; });
 $('#odbij').addEventListener('click', () => { $('#wizard').hidden = true; $('#odbijeno').hidden = false; $('#odbijeno').scrollIntoView({behavior:'smooth'}); });
 $('#izmijeni').addEventListener('click', () => { $('#odbijeno').hidden = true; $('#wizard').hidden = false; idiNa(2); });
 
