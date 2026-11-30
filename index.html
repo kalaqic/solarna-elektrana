@@ -2,239 +2,256 @@
 <html lang="bs">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Solarna elektrana – predračun za 3 minute</title>
-<meta name="description" content="Označite krov na mapi, unesite potrošnju sa računa i odmah dobijte prijedlog solarne elektrane i predračun.">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Solarna elektrana za vašu kuću – predračun za 3 minute</title>
+<meta name="description" content="Označite krov na mapi, unesite potrošnju sa računa i odmah pogledajte svoju solarnu elektranu u 3D, sa predračunom, uštedom i povratom ulaganja.">
+<meta name="theme-color" content="#0f1c2b">
+<script>
+  /* odgovor FormSubmita se učitava u skriveni okvir: javi glavnoj stranici i ne pokreći ništa */
+  if (window.top !== window.self && /[?&]poslano=1/.test(location.search)) {
+    window.__uOkviru = true;
+    try { parent.postMessage('solar-poslano', location.origin); } catch (e) {}
+  }
+</script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Archivo:wght@600;800&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<style>
-/* VOICE: smiren, praktičan majstor koji odmah daje odgovor
-   IDEA: radni nalog / predračun sa pečatom firme
-   PICTURE: kuća sa panelima na krovu, zatim sama mapa i predračun
-   COLOUR/TYPE: sunčano žuta + plava ćelija panela na toplo bijeloj; Archivo + Inter
-   LAYOUT: hero, čarobnjak u 4 koraka u jednoj koloni, česta pitanja, kontakt */
-:root{--bg:#fbfaf5;--card:#fff;--ink:#13202d;--muted:#5a6571;--line:#e3dfd3;--sun:#f6b40e;--sun2:#ffd75e;--cell:#173f73;--cell2:#2b5c9e;--ok:#1d7a46;--bad:#b4372f;color-scheme:light}
-*{box-sizing:border-box;min-width:0}
-[hidden]{display:none!important}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
-h1,h2,h3{font-family:Archivo,Inter,sans-serif;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
-h1{font-size:clamp(34px,5vw,52px);font-weight:800}
-h2{font-size:clamp(26px,3.4vw,36px);font-weight:800}
-h3{font-size:19px;font-weight:600}
-a{color:var(--cell2)}
-.wrap{max-width:1100px;margin:0 auto;padding:0 max(4vw,16px)}
-header.top{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px max(4vw,16px);max-width:1100px;margin:0 auto}
-.logo{display:flex;align-items:center;gap:10px;font:800 20px Archivo,sans-serif;text-decoration:none;color:var(--ink)}
-.tel{font-weight:600;text-decoration:none;color:var(--ink);white-space:nowrap}
-.hero{background:linear-gradient(180deg,#d9ecfb 0%,#eef6fb 55%,var(--bg) 100%)}
-.hero .wrap{display:grid;grid-template-columns:minmax(0,1.05fr) minmax(0,1fr);gap:32px;align-items:center;padding-block:clamp(24px,5vw,64px)}
-.hero p.lead{font-size:18px;color:#2c3a47;max-width:34em}
-.hero svg{width:100%;height:auto;display:block}
-.chips{display:flex;flex-wrap:wrap;gap:8px 18px;margin:18px 0 26px;padding:0;list-style:none;color:#2c3a47;font-weight:500}
-.chips li::before{content:"";display:inline-block;width:9px;height:9px;border-radius:50%;background:var(--sun);margin-right:8px;vertical-align:1px}
-.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:48px;padding:0 22px;border-radius:12px;border:2px solid transparent;font:600 16px Inter,sans-serif;cursor:pointer;text-decoration:none;transition:transform .15s}
-.btn:active{transform:translateY(1px)}
-.btn.sun{background:var(--sun);color:#1b1400}.btn.sun:hover{background:#ffc22b}
-.btn.ghost{background:transparent;border-color:var(--line);color:var(--ink)}.btn.ghost:hover{border-color:#bdb7a6}
-.btn.ok{background:var(--ok);color:#fff}.btn.no{background:#fff;border-color:#e3b3ae;color:var(--bad)}
-.btn.sm{min-height:44px;padding:0 14px;font-size:15px}
-:focus-visible{outline:3px solid var(--cell2);outline-offset:2px}
-section.band{padding:clamp(32px,5vw,64px) 0}
-.panel{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:clamp(18px,3vw,32px);box-shadow:0 10px 30px -18px rgba(19,32,45,.25)}
-.dots{display:flex;gap:6px;list-style:none;padding:0;margin:0 0 22px;counter-reset:d}
-.dots li{flex:1;font-size:14px;color:var(--muted);border-top:4px solid var(--line);padding-top:8px;counter-increment:d}
-.dots li::before{content:counter(d) ". "}
-.dots li.on{border-color:var(--sun);color:var(--ink);font-weight:600}.dots li.done{border-color:var(--cell2)}
-@media(max-width:600px){.dots li span{display:none}.dots li::before{content:counter(d)}}
-label{display:block;font-weight:600;margin:16px 0 6px}
-.hint{font-size:14px;color:var(--muted);margin:4px 0 0}
-input[type=text],input[type=email],input[type=tel],input[type=number],select,textarea{width:100%;min-height:48px;padding:10px 12px;border:1.5px solid #cfc9b9;border-radius:10px;font:16px Inter,sans-serif;background:#fff;color:var(--ink)}
-textarea{min-height:90px;resize:vertical}
-input:focus,select:focus,textarea:focus{border-color:var(--cell2);outline:none;box-shadow:0 0 0 3px rgba(43,92,158,.18)}
-.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 18px}
-.grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:0 18px}
-@media(max-width:700px){.grid2,.grid3{grid-template-columns:minmax(0,1fr)}}
-.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
-.row>input{flex:1 1 220px}
-#map{height:440px;border-radius:14px;border:1px solid var(--line);margin-top:12px;z-index:0}
-@media(max-width:600px){#map{height:360px}}
-.results{list-style:none;padding:0;margin:8px 0 0;border:1px solid var(--line);border-radius:10px;overflow:hidden}
-.results:empty{display:none}
-.results button{width:100%;text-align:left;background:#fff;border:0;border-bottom:1px solid var(--line);padding:12px 14px;font:15px Inter,sans-serif;cursor:pointer;min-height:44px}
-.results li:last-child button{border-bottom:0}.results button:hover{background:#f6f3ea}
-.pin svg{filter:drop-shadow(0 3px 3px rgba(0,0,0,.35))}
-.coords{font-size:14px;color:var(--muted);margin-top:8px}
-.drop{border:2px dashed #cfc9b9;border-radius:14px;padding:20px;text-align:center;background:#fdfcf8;cursor:pointer;position:relative}
-.drop.has{border-style:solid;border-color:var(--ok);background:#f2faf5}
-.drop input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
-.drop img{max-height:140px;max-width:100%;border-radius:8px;margin-top:10px}
-.nav{display:flex;justify-content:space-between;gap:12px;margin-top:26px;flex-wrap:wrap}
-.err{color:var(--bad);font-weight:600;margin:14px 0 0}.err:empty{display:none}
-.check{display:flex;gap:10px;align-items:flex-start;font-weight:500;margin-top:18px}
-.check input{width:22px;height:22px;flex:none;margin-top:1px;accent-color:var(--cell2)}
-.vars{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px;margin-bottom:22px}
-@media(max-width:700px){.vars{grid-template-columns:minmax(0,1fr)}}
-.var{text-align:left;background:#fff;border:2px solid var(--line);border-radius:14px;padding:14px 16px;cursor:pointer;font:15px Inter,sans-serif;color:var(--ink)}
-.var b{display:block;font:800 26px Archivo,sans-serif;margin:2px 0}
-.var small{color:var(--muted)}
-.var[aria-pressed=true]{border-color:var(--sun);background:#fffaea;box-shadow:0 0 0 3px rgba(246,180,14,.25)}
-.tag{display:inline-block;font-size:12px;font-weight:600;background:var(--cell);color:#fff;border-radius:99px;padding:2px 9px}
-#pr{border:1px solid var(--line);border-radius:14px;padding:clamp(16px,3vw,28px);background:#fff}
-.prhead{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap;border-bottom:3px solid var(--ink);padding-bottom:12px;margin-bottom:14px}
-.prhead h3{font-size:24px;margin:0}
-.meta{font-size:14px;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:15px}
-th,td{padding:9px 6px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}
-th{font-size:13px;color:var(--muted);font-weight:600}
-td.n,th.n{text-align:right;white-space:nowrap}
-tfoot td{border:0;padding:5px 6px}tfoot tr.tot td{font:800 20px Archivo,sans-serif;border-top:2px solid var(--ink);padding-top:10px}
-.facts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin:18px 0 6px}
-@media(max-width:700px){.facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-.fact{background:#f5f8fc;border-radius:12px;padding:12px}
-.fact b{display:block;font:800 22px Archivo,sans-serif;white-space:nowrap}
-.fact span{font-size:13px;color:var(--muted)}
-.note{font-size:14px;color:var(--muted);margin-top:12px}
-.warn{background:#fff6e0;border:1px solid #f3d27a;border-radius:10px;padding:10px 14px;font-size:15px;margin-top:12px}
-.warn:empty{display:none}
-.done-box{text-align:center;padding:clamp(28px,5vw,56px) 16px}
-.done-box .big{font-size:56px;line-height:1}
-.faq details{border-bottom:1px solid var(--line);padding:6px 0}
-.faq summary{cursor:pointer;font-weight:600;font-size:17px;padding:12px 0;min-height:44px;list-style-position:outside}
-.faq p{margin:0 0 14px;color:#2c3a47}
-.faqgrid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:32px}
-@media(max-width:800px){.faqgrid{grid-template-columns:minmax(0,1fr)}}
-footer{background:var(--cell);color:#e6eef8;padding:36px 0}
-footer a{color:#fff}
-.hp{position:absolute;left:-9999px}
-#salje{position:fixed;inset:0;background:rgba(251,250,245,.92);display:grid;place-items:center;z-index:999;font-weight:600;font-size:18px}
-@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:7em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:6.5em;margin-inline-start:-7em;color:var(--muted)}.stack td:empty{display:none}.hero .wrap{grid-template-columns:minmax(0,1fr)}.hero svg{max-width:420px;margin:0 auto}}
-@media(prefers-reduced-motion:no-preference){.sunray{transform-origin:430px 70px;animation:spin 40s linear infinite}@keyframes spin{to{transform:rotate(360deg)}}}
-@media print{body{background:#fff}body>*:not(main),main>*:not(#kalkulator),.dots,.vars,.nav,.check,.err,.no-print,#kalkulator h2,#kalkulator>.wrap>p{display:none!important}.panel{border:0;box-shadow:none;padding:0}#pr{border:0}}
-</style>
+<link rel="stylesheet" href="css/style.css">
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
+} }
+</script>
 </head>
 <body>
-<header class="top">
-  <a class="logo" href="#">
-    <svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><circle cx="15" cy="15" r="7" fill="#f6b40e"/><g stroke="#f6b40e" stroke-width="2.5" stroke-linecap="round"><path d="M15 2v4M15 24v4M2 15h4M24 15h4M5.8 5.8l2.8 2.8M21.4 21.4l2.8 2.8M5.8 24.2l2.8-2.8M21.4 8.6l2.8-2.8"/></g></svg>
-    <span data-firma></span>
-  </a>
-  <a class="tel" data-tel href="#"></a>
-</header>
+<div id="bg" aria-hidden="true"></div>
+<div id="bgN" aria-hidden="true"></div>
+<div id="stage"><div class="stage-load" id="stageLoad"><span></span>Učitavam 3D model…</div><p class="slot-hint">Prevucite da okrenete kuću</p></div>
 
-<main>
-<section class="hero">
-  <div class="wrap">
-    <div>
-      <h1>Koja solarna elektrana vam treba? Saznajte za 3 minute.</h1>
-      <p class="lead">Označite svoju kuću na mapi, unesite potrošnju sa računa za struju i odmah dobijete prijedlog elektrane sa predračunom. Ako vam odgovara, prihvatite ga i javljamo vam se za izlazak na teren.</p>
-      <ul class="chips"><li>Bez obaveze</li><li>Predračun odmah</li><li>Odgovori na najčešća pitanja ispod</li></ul>
-      <a class="btn sun" href="#kalkulator">Napravi moj predračun</a>
+<!-- ================= POČETNA ================= -->
+<div id="landing">
+  <header class="top wrap">
+    <a class="logo" href="#" aria-label="Početna">
+      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="8" fill="#f5b301"/><g stroke="#f5b301" stroke-width="2.6" stroke-linecap="round"><path d="M17 2.5v4.5M17 27v4.5M2.5 17H7M27 17h4.5M6.7 6.7l3.2 3.2M24.1 24.1l3.2 3.2M6.7 27.3l3.2-3.2M24.1 9.9l3.2-3.2"/></g></svg>
+      <span data-firma></span>
+    </a>
+    <nav class="nav">
+      <a href="#kako">Kako radi</a>
+      <a href="#pitanja">Česta pitanja</a>
+      <a class="tel" data-tel href="#"></a>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <div class="wrap hero-grid">
+      <div class="hero-copy">
+        <p class="kicker"><span class="dot"></span>Solarne elektrane za kuće</p>
+        <h1>Pogledajte svoju solarnu elektranu prije nego što je kupite.</h1>
+        <p class="lead">Označite krov, unesite potrošnju sa računa za struju i za 3 minute vidite koliko panela vam treba, koliko košta i za koliko godina se isplati. Sve u 3D, sa predračunom.</p>
+        <div class="cta-row">
+          <a class="btn sun big" href="#kalkulator" data-open>Napravi moj predračun
+            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
+          <a class="btn ghost big" href="#pitanja">Česta pitanja</a>
+        </div>
+        <ul class="trust">
+          <li><b>3 min</b><span>do predračuna</span></li>
+          <li><b>0 KM</b><span>bez obaveze</span></li>
+          <li><b>1 klik</b><span>za prihvatanje</span></li>
+        </ul>
+      </div>
+      <div class="hero-slot" id="slot"></div>
     </div>
-    <svg viewBox="0 0 520 380" role="img" aria-label="Kuća sa solarnim panelima na krovu">
-      <g class="sunray" stroke="#f6b40e" stroke-width="6" stroke-linecap="round" opacity=".8"><path d="M430 12v18M430 110v18M372 70h18M470 70h18M389 29l13 13M458 98l13 13M389 111l13-13M458 42l13-13"/></g>
-      <circle cx="430" cy="70" r="32" fill="#f6b40e"/><circle cx="420" cy="60" r="12" fill="#ffd75e"/>
-      <ellipse cx="260" cy="352" rx="250" ry="22" fill="#cfe3c4"/>
-      <rect x="110" y="190" width="300" height="160" fill="#f4efe4"/><rect x="110" y="190" width="300" height="160" fill="url(#zid)"/>
-      <defs><linearGradient id="zid" x1="0" x2="1"><stop offset="0" stop-color="#000" stop-opacity="0"/><stop offset="1" stop-color="#000" stop-opacity=".08"/></linearGradient>
-        <linearGradient id="cel" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#2b5c9e"/><stop offset="1" stop-color="#132f57"/></linearGradient></defs>
-      <polygon points="150,86 370,86 432,194 88,194" fill="#b5523b"/><polygon points="150,86 370,86 376,96 144,96" fill="#d26a4f"/>
-      <g fill="url(#cel)" stroke="#dfe9f6" stroke-width="2">
-        <rect x="168" y="104" width="44" height="34" rx="2"/><rect x="216" y="104" width="44" height="34" rx="2"/><rect x="264" y="104" width="44" height="34" rx="2"/><rect x="312" y="104" width="44" height="34" rx="2"/>
-        <rect x="146" y="144" width="44" height="36" rx="2"/><rect x="194" y="144" width="44" height="36" rx="2"/><rect x="242" y="144" width="44" height="36" rx="2"/><rect x="290" y="144" width="44" height="36" rx="2"/><rect x="338" y="144" width="44" height="36" rx="2"/>
-      </g>
-      <rect x="150" y="228" width="70" height="56" fill="#cde3f5" stroke="#fff" stroke-width="5"/><rect x="300" y="228" width="70" height="56" fill="#cde3f5" stroke="#fff" stroke-width="5"/>
-      <rect x="232" y="262" width="56" height="88" fill="#173f73"/><circle cx="276" cy="308" r="4" fill="#f6b40e"/>
-      <rect x="452" y="236" width="10" height="114" fill="#8a6a4a"/><circle cx="457" cy="222" r="34" fill="#7fb06a"/><circle cx="470" cy="236" r="22" fill="#6a9c58"/>
-    </svg>
+  </section>
+
+  <section class="band" id="kako">
+    <div class="wrap">
+      <h2>Kako radi</h2>
+      <p class="sub">Bez čekanja na poziv i bez pitanja na telefon. Sve što inače pitate, kalkulator vam pokaže odmah.</p>
+      <div class="steps3">
+        <article>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44s14-13.5 14-24a14 14 0 1 0-28 0c0 10.5 14 24 14 24z" fill="#f5b301"/><circle cx="24" cy="20" r="5.5" fill="#0f1c2b"/></svg>
+          <h3>Označite svoj krov</h3>
+          <p>Pronađite kuću na satelitskoj mapi i stavite pin tačno na krov. Tako znamo gdje dolazimo i kako je krov okrenut.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4" fill="#fff" stroke="#0f1c2b" stroke-width="2.5"/><path d="M15 15h18M15 22h18M15 29h10" stroke="#0f1c2b" stroke-width="2.5" stroke-linecap="round"/><path d="M28 30l3 3 6-7" stroke="#1d7a46" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
+          <h3>Unesite potrošnju</h3>
+          <p>Upišite kWh ili iznos sa računa za struju i priložite sliku računa. Kuća u 3D odmah dobija panele po vašoj mjeri.</p>
+        </article>
+        <article>
+          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="14" width="38" height="22" rx="3" fill="#16365f" transform="skewX(-8)"/><path d="M12 14l-3 22M22 14l-3 22M32 14l-3 22M7 25h36" stroke="#9db7d9" stroke-width="1.5"/><circle cx="38" cy="10" r="6" fill="#f5b301"/></svg>
+          <h3>Prihvatite predračun</h3>
+          <p>Vidite cijenu sa PDV-om, proizvodnju, uštedu i povrat ulaganja. Prihvatite jednim klikom i javljamo vam se za izlazak na teren.</p>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="band faq" id="pitanja">
+    <div class="wrap faq-grid">
+      <div>
+        <h2>Česta pitanja</h2>
+        <p class="sub">Odgovori na ono što nas najčešće pitate. Ako ovdje nema vašeg pitanja, napišite ga u napomeni uz predračun.</p>
+      </div>
+      <div id="faq"></div>
+    </div>
+  </section>
+
+  <section class="cta-band">
+    <div class="wrap cta-inner">
+      <div>
+        <h2>Koliko vam panela treba?</h2>
+        <p>Odgovor dobijete za 3 minute, sa predračunom i 3D prikazom vaše kuće.</p>
+      </div>
+      <a class="btn sun big" href="#kalkulator" data-open>Napravi moj predračun</a>
+    </div>
+  </section>
+
+  <footer class="foot">
+    <div class="wrap foot-inner">
+      <div><b data-firma></b><br><span data-adresa></span></div>
+      <div>Telefon: <a data-tel href="#"></a><br>Email: <a data-mail href="#"></a></div>
+      <p class="small">Predračun iz kalkulatora je informativan. Konačnu ponudu dajemo nakon izlaska na teren.</p>
+    </div>
+  </footer>
+</div>
+
+<!-- ================= KONFIGURATOR ================= -->
+<div id="builder" aria-hidden="true">
+  <div class="b-top">
+    <a class="logo sm" href="#" data-close aria-label="Nazad na početnu">
+      <svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="8" fill="#f5b301"/><g stroke="#f5b301" stroke-width="2.6" stroke-linecap="round"><path d="M17 2.5v4.5M17 27v4.5M2.5 17H7M27 17h4.5M6.7 6.7l3.2 3.2M24.1 24.1l3.2 3.2M6.7 27.3l3.2-3.2M24.1 9.9l3.2-3.2"/></g></svg>
+      <span data-firma></span>
+    </a>
+    <ol class="prog" id="prog">
+      <li class="on"><i>1</i><span>Lokacija</span></li>
+      <li><i>2</i><span>Potrošnja i krov</span></li>
+      <li><i>3</i><span>Kontakt</span></li>
+      <li><i>4</i><span>Predračun</span></li>
+    </ol>
+    <button type="button" class="close" data-close aria-label="Zatvori konfigurator">
+      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+    </button>
   </div>
-</section>
 
-<section class="band" id="kalkulator">
-  <div class="wrap">
-    <h2>Vaš predračun</h2>
-    <p>Četiri kratka koraka. Podaci se šalju tek kada prihvatite predračun.</p>
+  <div class="b-hud" id="hud">
+    <div><b id="hKwp">–</b><span>snaga</span></div>
+    <div><b id="hPan">–</b><span>panela</span></div>
+    <div><b id="hProiz">–</b><span>kWh godišnje</span></div>
+    <div><b id="hUst">–</b><span>ušteda godišnje</span></div>
+  </div>
+  <p class="b-hint">Prevucite za okretanje · točkić za zum</p>
 
-    <div class="panel" id="wizard">
-      <ol class="dots"><li class="on"><span>Lokacija</span></li><li><span>Potrošnja i krov</span></li><li><span>Kontakt</span></li><li><span>Predračun</span></li></ol>
+  <aside class="b-panel" id="panel">
+    <div class="b-scroll" id="bScroll">
+      <form id="f" method="POST" enctype="multipart/form-data" target="slanje" novalidate>
 
-      <form id="f" method="POST" enctype="multipart/form-data" novalidate>
         <!-- KORAK 1 -->
-        <div class="step" data-k="1">
-          <h3>Gdje je vaša kuća?</h3>
-          <div class="row">
-            <input type="text" id="trazi" placeholder="Upišite adresu ili mjesto, npr. Zmaja od Bosne 10, Sarajevo" autocomplete="off">
-            <button type="button" class="btn ghost sm" id="traziBtn">Traži</button>
-            <button type="button" class="btn ghost sm" id="gps">Moja lokacija</button>
+        <section class="step" data-k="1">
+          <p class="stepno">Korak 1 od 4</p>
+          <h2>Gdje je vaša kuća?</h2>
+          <p class="sub">Pronađite kuću i kliknite <b>tačno na krov</b>. Pin možete i povući.</p>
+          <div class="search">
+            <input type="text" id="trazi" placeholder="Adresa ili mjesto" autocomplete="off" aria-label="Pretraga adrese">
+            <button type="button" class="btn dark sm" id="traziBtn">Traži</button>
           </div>
           <ul class="results" id="rez"></ul>
-          <div id="map"></div>
-          <p class="hint">Kliknite <b>tačno na krov</b> vaše kuće. Za prikaz krova prebacite mapu na <b>Satelit</b> (gore desno). Pin možete i povući.</p>
-          <p class="coords" id="koord">Pin još nije postavljen.</p>
+          <div class="mapwrap">
+            <div id="map"></div>
+            <button type="button" class="gps" id="gps" title="Moja lokacija" aria-label="Moja lokacija">
+              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4" fill="currentColor"/><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 0v3M10 17v3M0 10h3M17 10h3" stroke="currentColor" stroke-width="1.8"/></svg>
+            </button>
+          </div>
+          <p class="hint" id="koord">Pin još nije postavljen.</p>
           <label for="adresa">Adresa kuće</label>
-          <input type="text" id="adresa" name="Adresa" placeholder="Popuni se sama kad postavite pin, možete je ispraviti">
-          <p class="err" id="e1"></p>
-          <div class="nav"><span></span><button type="button" class="btn sun" data-go="2">Dalje</button></div>
-        </div>
+          <input type="text" id="adresa" name="Adresa" placeholder="Popuni se sama kad postavite pin">
+        </section>
 
         <!-- KORAK 2 -->
-        <div class="step" data-k="2" hidden>
-          <h3>Potrošnja sa računa</h3>
-          <p class="hint">Upišite jedno od dvoje. Potrošnja u kWh daje tačniji rezultat. Ako imate višu i nižu tarifu, saberite ih. Najbolje je unijeti prosjek nekoliko mjeseci.</p>
-          <div class="grid2">
-            <div><label for="kwh">Mjesečna potrošnja (kWh)</label><input type="number" inputmode="decimal" min="0" id="kwh" name="Mjesečna potrošnja (kWh)" placeholder="npr. 450"></div>
-            <div><label for="iznos">ili iznos mjesečnog računa (KM)</label><input type="number" inputmode="decimal" min="0" id="iznos" name="Mjesečni račun (KM)" placeholder="npr. 95"></div>
+        <section class="step" data-k="2" hidden>
+          <p class="stepno">Korak 2 od 4</p>
+          <h2>Potrošnja i krov</h2>
+          <p class="sub">Upišite jedno od dvoje. Paneli se slažu na krov dok kucate.</p>
+          <div class="two">
+            <div><label for="kwh">Mjesečno kWh</label><div class="unit"><input type="number" inputmode="decimal" min="0" id="kwh" name="Mjesečna potrošnja (kWh)" placeholder="450"><span>kWh</span></div></div>
+            <div><label for="iznos">ili račun u KM</label><div class="unit"><input type="number" inputmode="decimal" min="0" id="iznos" name="Mjesečni račun (KM)" placeholder="95"><span>KM</span></div></div>
           </div>
-          <label>Fotografija ili PDF računa za struju</label>
+          <p class="hint">Na računu potražite „utrošak“. Ako imate višu i nižu tarifu, saberite ih. Najbolje je unijeti prosjek nekoliko mjeseci.</p>
+
+          <label>Račun za struju</label>
           <div class="drop" id="drop">
-            <input type="file" id="racun" name="attachment" accept="image/*,application/pdf">
-            <div id="dropTxt"><b>Kliknite ili prevucite račun ovdje</b><br><span class="hint">Slika (telefonom) ili PDF, najviše <span data-maxmb></span> MB</span></div>
+            <input type="file" id="racun" name="attachment" accept="image/*,application/pdf" aria-label="Priložite račun">
+            <div class="drop-in" id="dropTxt">
+              <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 17V4M8 9l5-5 5 5M4 17v4h18v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+              <span><b>Uslikajte ili priložite račun</b><br><small>Slika ili PDF, do <span data-maxmb></span> MB</small></span>
+            </div>
             <img id="prev" alt="" hidden>
           </div>
-          <div class="grid3">
-            <div><label for="krov">Tip krova</label>
-              <select id="krov" name="Tip krova"><option value="kosi-crijep">Kosi, crijep</option><option value="kosi-lim">Kosi, lim</option><option value="ravni">Ravni krov</option></select></div>
-            <div><label for="orij">Kuda gleda krov</label>
-              <select id="orij" name="Orijentacija krova"><option value="jug">Jug</option><option value="jugoistok-jugozapad">Jugoistok / jugozapad</option><option value="istok-zapad">Istok / zapad</option><option value="sjever">Uglavnom sjever</option><option value="ne-znam">Ne znam</option></select></div>
-            <div><label for="faza">Priključak na struju</label>
-              <select id="faza" name="Priključak"><option value="ne-znam">Ne znam</option><option value="monofazni">Monofazni</option><option value="trofazni">Trofazni</option></select></div>
-          </div>
-          <p class="err" id="e2"></p>
-          <div class="nav"><button type="button" class="btn ghost" data-go="1">Nazad</button><button type="button" class="btn sun" data-go="3">Dalje</button></div>
-        </div>
+
+          <fieldset class="seg roofs">
+            <legend>Kakav je krov?</legend>
+            <label><input type="radio" name="Tip krova" value="kosi-crijep" checked><span><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26L24 6l20 20" fill="none" stroke="#b5523b" stroke-width="5" stroke-linejoin="round"/><path d="M10 26v-4M17 26v-9M24 26V13M31 26v-9M38 26v-4" stroke="#b5523b" stroke-width="2"/></svg>Kosi, crijep</span></label>
+            <label><input type="radio" name="Tip krova" value="kosi-lim"><span><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26L24 6l20 20" fill="none" stroke="#3c4148" stroke-width="5" stroke-linejoin="round"/><path d="M12 23l6-6M20 23l9-9M30 23l5-5" stroke="#8a929b" stroke-width="2"/></svg>Kosi, lim</span></label>
+            <label><input type="radio" name="Tip krova" value="ravni"><span><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M6 14h36v12H6z" fill="none" stroke="#0f1c2b" stroke-width="3"/><path d="M12 14l6-7h8l-6 7M26 14l6-7h8l-6 7" fill="#16365f"/></svg>Ravni</span></label>
+          </fieldset>
+
+          <fieldset class="seg orient">
+            <legend>Na koju stranu svijeta gleda veći dio krova?</legend>
+            <label><input type="radio" name="Orijentacija krova" value="jug" checked><span>Jug</span></label>
+            <label><input type="radio" name="Orijentacija krova" value="jugoistok-jugozapad"><span>Jugoistok / jugozapad</span></label>
+            <label><input type="radio" name="Orijentacija krova" value="istok-zapad"><span>Istok / zapad</span></label>
+            <label><input type="radio" name="Orijentacija krova" value="sjever"><span>Sjever</span></label>
+            <label><input type="radio" name="Orijentacija krova" value="ne-znam"><span>Ne znam</span></label>
+          </fieldset>
+          <p class="hint">Na 3D prikazu žuta linija je putanja sunca, a slovo J na kompasu je jug.</p>
+
+          <fieldset class="seg phase">
+            <legend>Priključak na struju</legend>
+            <label><input type="radio" name="Priključak" value="ne-znam" checked><span>Ne znam</span></label>
+            <label><input type="radio" name="Priključak" value="monofazni"><span>Monofazni</span></label>
+            <label><input type="radio" name="Priključak" value="trofazni"><span>Trofazni</span></label>
+          </fieldset>
+        </section>
 
         <!-- KORAK 3 -->
-        <div class="step" data-k="3" hidden>
-          <h3>Kome šaljemo predračun?</h3>
-          <div class="grid2">
-            <div><label for="ime">Ime i prezime</label><input type="text" id="ime" name="Ime i prezime" autocomplete="name"></div>
-            <div><label for="telefon">Telefon</label><input type="tel" id="telefon" name="Telefon" autocomplete="tel" placeholder="06x xxx xxx"></div>
-          </div>
+        <section class="step" data-k="3" hidden>
+          <p class="stepno">Korak 3 od 4</p>
+          <h2>Kome šaljemo predračun?</h2>
+          <p class="sub">Vaše ime se pojavi na poštanskom sandučetu. Podaci se šalju tek kad prihvatite predračun.</p>
+          <label for="ime">Ime i prezime</label><input type="text" id="ime" name="Ime i prezime" autocomplete="name">
+          <label for="telefon">Telefon</label><input type="tel" id="telefon" name="Telefon" autocomplete="tel" placeholder="06x xxx xxx">
           <label for="email">Email</label><input type="email" id="email" name="email" autocomplete="email">
-          <label for="napomena">Napomena (nije obavezno)</label>
-          <textarea id="napomena" name="Napomena" placeholder="Npr. želim i bateriju, krov je star 5 godina, najbolje vrijeme za poziv…"></textarea>
-          <p class="err" id="e3"></p>
-          <div class="nav"><button type="button" class="btn ghost" data-go="2">Nazad</button><button type="button" class="btn sun" data-go="4">Prikaži predračun</button></div>
-        </div>
+          <label for="napomena">Napomena <small>(nije obavezno)</small></label>
+          <textarea id="napomena" name="Napomena" placeholder="Npr. krov je star 5 godina, najbolje me zvati poslije 16 h…"></textarea>
+        </section>
 
         <!-- KORAK 4 -->
-        <div class="step" data-k="4" hidden>
-          <h3>Izaberite veličinu elektrane</h3>
+        <section class="step" data-k="4" hidden>
+          <p class="stepno">Korak 4 od 4</p>
+          <h2>Vaša elektrana</h2>
           <div class="vars" id="vars"></div>
-          <div id="pr"></div>
+
+          <p class="lbl">Dodatna oprema</p>
+          <div class="extras" id="extras"></div>
+
+          <div class="total" id="total"></div>
           <div class="warn" id="upoz"></div>
-          <label class="check"><input type="checkbox" id="saglasan" name="Saglasnost" value="Da"> <span>Prihvatam ovaj informativni predračun i želim da me kontaktirate radi izlaska na teren i konačne ponude.</span></label>
+
+          <details class="prdet">
+            <summary>Detaljan predračun</summary>
+            <div id="pr"></div>
+          </details>
+
+          <label class="check"><input type="checkbox" id="saglasan" name="Saglasnost" value="Da"><span>Prihvatam ovaj informativni predračun i želim da me kontaktirate radi izlaska na teren i konačne ponude.</span></label>
           <p class="err" id="e4"></p>
-          <div class="nav">
-            <button type="button" class="btn ghost" data-go="3">Nazad</button>
-            <div class="row">
-              <button type="button" class="btn ghost no-print" id="print">Sačuvaj kao PDF</button>
-              <button type="button" class="btn no" id="odbij">Odbij</button>
-              <button type="button" class="btn ok" id="prihvati">Prihvati predračun</button>
-            </div>
+          <div class="decide">
+            <button type="button" class="btn ok big" id="prihvati">Prihvati predračun</button>
+            <button type="button" class="btn no" id="odbij">Odbij</button>
+            <button type="button" class="btn link" id="print">Sačuvaj kao PDF</button>
           </div>
-        </div>
+        </section>
 
         <!-- skrivena polja za email -->
         <input type="hidden" name="Predračun broj" id="h_broj">
@@ -242,6 +259,7 @@ footer a{color:#fff}
         <input type="hidden" name="Snaga sistema (kWp)" id="h_kwp">
         <input type="hidden" name="Broj panela" id="h_pan">
         <input type="hidden" name="Inverter" id="h_inv">
+        <input type="hidden" name="Dodatna oprema" id="h_dod">
         <input type="hidden" name="Ukupno sa PDV (KM)" id="h_uk">
         <input type="hidden" name="Stavke predračuna" id="h_stavke">
         <input type="hidden" name="Godišnja potrošnja (procjena, kWh)" id="h_god">
@@ -255,341 +273,42 @@ footer a{color:#fff}
         <input type="hidden" name="_autoresponse" id="h_auto">
         <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       </form>
+
+      <section class="state" id="hvala" hidden>
+        <div class="badge ok"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 17.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+        <h2>Predračun je prihvaćen</h2>
+        <p>Hvala<span id="hvalaIme"></span>. Podaci su poslani i javit ćemo vam se na telefon ili email da dogovorimo izlazak na teren.</p>
+        <p class="hint">Potvrdu ste dobili i na svoj email.</p>
+        <button type="button" class="btn dark" data-close>Zatvori</button>
+      </section>
+
+      <section class="state" id="odbijeno" hidden>
+        <div class="badge"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M8 8l14 14M22 8L8 22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div>
+        <h2>U redu, predračun nije prihvaćen</h2>
+        <p>Ništa nije poslano. Možete izabrati manju elektranu, promijeniti potrošnju ili nas nazvati.</p>
+        <div class="decide">
+          <button type="button" class="btn sun" id="izmijeni">Promijeni elektranu</button>
+          <a class="btn ghost" data-tel href="#"></a>
+        </div>
+      </section>
     </div>
 
-    <div class="panel done-box" id="hvala" hidden>
-      <div class="big">☀</div>
-      <h2>Hvala, predračun je prihvaćen!</h2>
-      <p>Vaši podaci su poslani. Javit ćemo vam se na telefon ili email da dogovorimo izlazak na teren.</p>
-    </div>
-
-    <div class="panel done-box" id="odbijeno" hidden>
-      <h2>U redu, predračun nije prihvaćen.</h2>
-      <p>Ništa nije poslano. Možete promijeniti potrošnju ili izabrati manju elektranu, ili nas nazvati ako vas nešto zanima.</p>
-      <div class="row" style="justify-content:center;margin-top:18px">
-        <button type="button" class="btn sun" id="izmijeni">Izmijeni podatke</button>
-        <a class="btn ghost" data-tel href="#"></a>
+    <div class="b-foot" id="bFoot">
+      <p class="err" id="eStep"></p>
+      <div class="b-nav">
+        <button type="button" class="btn ghost" id="bBack">Nazad</button>
+        <button type="button" class="btn sun" id="bNext">Dalje</button>
       </div>
     </div>
-  </div>
-</section>
+  </aside>
 
-<section class="band faq" id="pitanja">
-  <div class="wrap faqgrid">
-    <div><h2>Najčešća pitanja</h2><p>Prije nego što nazovete, pogledajte da li je odgovor ovdje.</p></div>
-    <div id="faq"></div>
-  </div>
-</section>
-</main>
+  <div class="sending" id="salje" hidden><span class="spin"></span>Šaljem predračun…</div>
+</div>
 
-<footer>
-  <div class="wrap row" style="justify-content:space-between;gap:16px">
-    <div><b data-firma></b><br><span data-adresaFirme></span></div>
-    <div>Telefon: <a data-tel href="#"></a><br>Email: <a data-mail href="#"></a></div>
-  </div>
-</footer>
-
-<div id="salje" hidden>Šaljem predračun…</div>
+<iframe name="slanje" id="slanje" title="Slanje" hidden></iframe>
+<div id="printArea" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
-<script>
-{
-/* ================================================================
-   PODESI OVO  (sve cijene su PRIMJER – unesi svoje)
-   ================================================================ */
-const CFG = {
-  firma: "Sunčani krov",
-  adresaFirme: "Sarajevo, Bosna i Hercegovina",
-  telefon: "+387 61 000 000",
-  email: "davidkalabic777@gmail.com",   // OVDJE stavi email na koji stižu prihvaćeni predračuni
-  drzave: "ba,hr,rs,me",            // pretraga adresa ograničena na ove države
-  mapCentar: [43.92, 17.68], mapZoom: 7,
-  maxMB: 5,                          // najveća veličina računa
-  racunObavezan: true,
-  cijenaKwh: 0.21,                   // prosječna cijena struje KM/kWh (za preračun iz iznosa računa i uštedu)
-  cijenaViska: 0.0,                  // koliko vrijedi višak struje KM/kWh (0 = ne računamo)
-  prinos: 1250,                      // kWh godišnje po 1 kWp (BiH otprilike 1150–1400)
-  orijentacija: {"jug":1, "jugoistok-jugozapad":0.95, "istok-zapad":0.85, "sjever":0.65, "ne-znam":0.9},
-  pdv: 0.17,
-  panel: {w: 450, cijena: 230, m2: 2.0, naziv: "Fotonaponski panel"},
-  minPanela: 6,
-  dcAc: 1.2,                         // koliko DC snage smije biti iznad snage invertera
-  maxMonofazni: 6,                   // kW
-  inverteri: [
-    {kw:3,  faze:1, cijena:1500}, {kw:5,  faze:1, cijena:1900}, {kw:6,  faze:1, cijena:2200},
-    {kw:5,  faze:3, cijena:2300}, {kw:8,  faze:3, cijena:2800}, {kw:10, faze:3, cijena:3200},
-    {kw:12, faze:3, cijena:3700}, {kw:15, faze:3, cijena:4300}, {kw:20, faze:3, cijena:5200}
-  ],
-  konstrukcija: {"kosi-crijep":65, "kosi-lim":50, "ravni":90},   // KM po panelu
-  zastita: {osnovno: 450, poKwp: 60},                             // kablovi, DC/AC zaštita, ormar
-  montazaPoKwp: 250,
-  dokumentacija: 900,                                             // projekat + priključenje
-  vaziDana: 15,
-  varijante: [ {id:"manja", naziv:"Manja", k:0.7}, {id:"prep", naziv:"Preporučena", k:1}, {id:"veca", naziv:"Veća", k:1.3} ],
-  faq: [
-    ["Koliko traje ugradnja?", "Sama montaža na kući obično traje 1 do 2 dana. Duže traje papirologija i priključenje kod elektrodistribucije, a to zavisi od njih. Mi vodimo papirologiju umjesto vas."],
-    ["Radi li elektrana kad je oblačno ili zimi?", "Radi, ali proizvodi manje. Ljeti proizvodi najviše, zimi i po oblačnom vremenu manje. U predračunu je procjena za cijelu godinu, sa svim tim uračunatim."],
-    ["Koliko mi prostora na krovu treba?", "Otprilike 2 m² po panelu, odnosno oko 4,5 m² za svaki kW snage. U predračunu piše koliko je površine potrebno za izabranu elektranu."],
-    ["Da li mi treba baterija?", "Ne mora. Elektrana radi i bez baterije. Bateriju ima smisla dodati ako želite struju kad nestane mreže ili ako želite koristiti više vlastite struje uveče. Napišite u napomeni ako vas zanima."],
-    ["Je li predračun konačna cijena?", "Ne. Predračun je informativan i pravi se na osnovu vaših podataka. Konačnu ponudu dajemo nakon izlaska na teren, kad vidimo krov, orman i priključak."],
-    ["Šta je sa viškom struje koji ne potrošim?", "Zavisi od propisa i vašeg elektrodistributera. Pomažemo oko statusa kupca-proizvođača i papirologije, pa ćemo vam na terenu objasniti šta važi za vas."],
-    ["Koliko traju paneli i kakva je garancija?", "Proizvođači kvalitetnih panela obično daju 25 do 30 godina garancije na snagu panela. Tačne garancije za opremu koju ugrađujemo dobijate u konačnoj ponudi."],
-    ["Šta trebam pripremiti?", "Račun za struju, pristup krovu i razvodnom ormaru. Sve ostalo pitamo na terenu."]
-  ]
-};
-/* ================================================================ */
-
-const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
-const loc = ['bs-BA','hr-HR'];
-const n2 = new Intl.NumberFormat(loc,{minimumFractionDigits:2,maximumFractionDigits:2});
-const n1 = new Intl.NumberFormat(loc,{maximumFractionDigits:1});
-const n0 = new Intl.NumberFormat(loc,{maximumFractionDigits:0});
-const KM = v => n2.format(v) + ' KM';
-const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const broj = v => { const x = parseFloat(String(v).replace(',','.')); return isFinite(x) && x > 0 ? x : 0; };
-
-/* podaci firme na stranici */
-$$('[data-firma]').forEach(e => e.textContent = CFG.firma);
-$$('[data-adresaFirme]').forEach(e => e.textContent = CFG.adresaFirme);
-$$('[data-tel]').forEach(e => { e.textContent = CFG.telefon; e.href = 'tel:' + CFG.telefon.replace(/\s/g,''); });
-$$('[data-mail]').forEach(e => { e.textContent = CFG.email; e.href = 'mailto:' + CFG.email; });
-$$('[data-maxmb]').forEach(e => e.textContent = CFG.maxMB);
-$('#faq').innerHTML = CFG.faq.map(([q,a]) => `<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('');
-
-/* ---------- MAPA ---------- */
-const map = L.map('map').setView(CFG.mapCentar, CFG.mapZoom);
-const ulice = L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {maxZoom:20, subdomains:'abcd', attribution:'© OpenStreetMap, © CARTO'}).addTo(map);
-const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom:20, maxNativeZoom:19, attribution:'Snimak © Esri'});
-L.control.layers({'Mapa': ulice, 'Satelit': sat}).addTo(map);
-const naSatelit = () => { if (!map.hasLayer(sat)) { map.removeLayer(ulice); sat.addTo(map); } };
-const ikona = L.divIcon({className:'pin', iconSize:[34,44], iconAnchor:[17,43],
-  html:'<svg width="34" height="44" viewBox="0 0 34 44"><path d="M17 43C17 43 32 27 32 16A15 15 0 0 0 2 16C2 27 17 43 17 43Z" fill="#f6b40e" stroke="#13202d" stroke-width="2"/><circle cx="17" cy="16" r="6" fill="#13202d"/></svg>'});
-let pin = null, adresaRucno = false;
-
-function postaviPin(ll) {
-  if (!pin) { pin = L.marker(ll, {draggable:true, icon:ikona}).addTo(map); pin.on('dragend', () => { pokaziKoord(); obrnuto(pin.getLatLng()); }); }
-  else pin.setLatLng(ll);
-  pokaziKoord(); obrnuto(ll); $('#e1').textContent = '';
-}
-function pokaziKoord() { const p = pin.getLatLng(); $('#koord').textContent = `Pin postavljen: ${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`; }
-function kratkaAdresa(j) {
-  const a = j.address || {};
-  const ulica = [a.road || a.pedestrian || a.hamlet, a.house_number].filter(Boolean).join(' ');
-  const mjesto = a.city || a.town || a.village || a.municipality || a.county || '';
-  const s = [ulica, [a.postcode, mjesto].filter(Boolean).join(' ')].filter(Boolean).join(', ');
-  return s || j.display_name || '';
-}
-async function obrnuto(ll) {
-  if (adresaRucno) return;
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&addressdetails=1&zoom=18&accept-language=bs&lat=${ll.lat}&lon=${ll.lng}`);
-    const j = await r.json();
-    if (!adresaRucno) $('#adresa').value = kratkaAdresa(j);
-  } catch (e) { /* adresu klijent može upisati ručno */ }
-}
-map.on('click', e => postaviPin(e.latlng));
-$('#adresa').addEventListener('input', () => { adresaRucno = $('#adresa').value.trim() !== ''; });
-
-async function trazi() {
-  const q = $('#trazi').value.trim();
-  const ul = $('#rez');
-  if (q.length < 3) return;
-  ul.innerHTML = '<li><button type="button" disabled>Tražim…</button></li>';
-  try {
-    const r = await fetch(`https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=bs&countrycodes=${CFG.drzave}&q=${encodeURIComponent(q)}`);
-    const lista = await r.json();
-    if (!lista.length) { ul.innerHTML = '<li><button type="button" disabled>Nema rezultata. Probajte samo mjesto, pa nađite kuću na mapi.</button></li>'; return; }
-    ul.innerHTML = lista.map((x,i) => `<li><button type="button" data-i="${i}">${esc(x.display_name)}</button></li>`).join('');
-    ul.querySelectorAll('button[data-i]').forEach(b => b.addEventListener('click', () => {
-      const x = lista[+b.dataset.i];
-      naSatelit(); map.setView([+x.lat, +x.lon], 18); ul.innerHTML = '';
-      $('#koord').textContent = 'Sad kliknite tačno na krov vaše kuće.';
-    }));
-  } catch (e) { ul.innerHTML = '<li><button type="button" disabled>Pretraga trenutno ne radi. Pronađite kuću pomjeranjem mape.</button></li>'; }
-}
-$('#traziBtn').addEventListener('click', trazi);
-$('#trazi').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); trazi(); } });
-$('#gps').addEventListener('click', () => {
-  if (!navigator.geolocation) return;
-  $('#koord').textContent = 'Tražim vašu lokaciju…';
-  navigator.geolocation.getCurrentPosition(p => {
-    naSatelit(); const ll = L.latLng(p.coords.latitude, p.coords.longitude);
-    map.setView(ll, 19); postaviPin(ll);
-    $('#koord').textContent += ' — provjerite je li pin tačno na krovu, po potrebi ga povucite.';
-  }, () => { $('#koord').textContent = 'Lokacija nije dostupna. Upišite adresu ili nađite kuću na mapi.'; }, {enableHighAccuracy:true, timeout:10000});
-});
-
-/* ---------- RAČUN (upload) ---------- */
-$('#racun').addEventListener('change', () => {
-  const f = $('#racun').files[0], img = $('#prev');
-  img.hidden = true;
-  if (!f) { $('#drop').classList.remove('has'); $('#dropTxt').innerHTML = '<b>Kliknite ili prevucite račun ovdje</b>'; return; }
-  $('#drop').classList.add('has');
-  $('#dropTxt').innerHTML = `<b>${esc(f.name)}</b><br><span class="hint">${n1.format(f.size/1048576)} MB · kliknite za drugi fajl</span>`;
-  if (f.type.startsWith('image/')) { img.src = URL.createObjectURL(f); img.hidden = false; }
-  $('#e2').textContent = '';
-});
-
-/* ---------- KORACI ---------- */
-function provjeri(k) {
-  if (k === 1) {
-    if (!pin) return 'Postavite pin na krov vaše kuće (kliknite na mapu).';
-    if (!$('#adresa').value.trim()) return 'Upišite adresu kuće.';
-  }
-  if (k === 2) {
-    if (!broj($('#kwh').value) && !broj($('#iznos').value)) return 'Upišite mjesečnu potrošnju u kWh ili iznos računa u KM.';
-    const f = $('#racun').files[0];
-    if (CFG.racunObavezan && !f) return 'Priložite fotografiju ili PDF računa za struju.';
-    if (f && f.size > CFG.maxMB * 1048576) return `Fajl je veći od ${CFG.maxMB} MB. Uslikajte račun ponovo ili pošaljite manji PDF.`;
-  }
-  if (k === 3) {
-    if ($('#ime').value.trim().length < 3) return 'Upišite ime i prezime.';
-    if ($('#telefon').value.replace(/\D/g,'').length < 6) return 'Upišite ispravan broj telefona.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test($('#email').value.trim())) return 'Upišite ispravan email.';
-  }
-  return '';
-}
-function idiNa(k, skrol = true) {
-  $$('.step').forEach(s => s.hidden = +s.dataset.k !== k);
-  $$('.dots li').forEach((d,i) => { d.classList.toggle('on', i+1 === k); d.classList.toggle('done', i+1 < k); });
-  if (k === 1) setTimeout(() => map.invalidateSize(), 60);
-  if (k === 4) racunaj();
-  if (skrol) $('#wizard').scrollIntoView({behavior:'smooth', block:'start'});
-}
-$$('[data-go]').forEach(b => b.addEventListener('click', () => {
-  const cilj = +b.dataset.go, trenutni = +b.closest('.step').dataset.k;
-  if (cilj > trenutni) { const g = provjeri(trenutni); $('#e' + trenutni).textContent = g; if (g) return; }
-  idiNa(cilj);
-}));
-$('#f').addEventListener('submit', e => e.preventDefault());
-
-/* ---------- PRORAČUN ---------- */
-function mjesecno() { const k = broj($('#kwh').value); return k || broj($('#iznos').value) / CFG.cijenaKwh; }
-
-function sistem(kwpCilj, krov, faza) {
-  const napomene = [];
-  const maxInv = CFG.inverteri.filter(i => faza === 'monofazni' ? i.faze === 1 : faza === 'trofazni' ? i.faze === 3 : true);
-  const maxKwp = Math.max(...maxInv.map(i => i.kw)) * CFG.dcAc;
-  let n = Math.max(CFG.minPanela, Math.ceil(kwpCilj * 1000 / CFG.panel.w));
-  if (n * CFG.panel.w / 1000 > maxKwp) {
-    n = Math.floor(maxKwp * 1000 / CFG.panel.w);
-    napomene.push(faza === 'monofazni'
-      ? `Na monofaznom priključku ograničeno na oko ${CFG.maxMonofazni} kW invertera. Za veću elektranu potreban je trofazni priključak.`
-      : 'Za ovoliku potrošnju pravimo individualnu ponudu. Predračun je za najveći standardni sistem.');
-  }
-  const kwp = n * CFG.panel.w / 1000;
-  const kandidati = maxInv.filter(i => i.kw * CFG.dcAc >= kwp).sort((a,b) => a.kw - b.kw || a.faze - b.faze);
-  const inv = kandidati[0] || maxInv[maxInv.length-1];
-  if (faza === 'ne-znam' && inv.faze === 3) napomene.push('Ova snaga traži trofazni priključak. Provjerićemo vaš priključak na terenu.');
-  const krovNaziv = {"kosi-crijep":"kosi krov, crijep","kosi-lim":"kosi krov, lim","ravni":"ravni krov"}[krov];
-  const stavke = [
-    {opis:`${CFG.panel.naziv} ${CFG.panel.w} W`, kol:n, jm:'kom', cijena:CFG.panel.cijena},
-    {opis:`Inverter ${inv.kw} kW, ${inv.faze === 1 ? 'monofazni' : 'trofazni'}`, kol:1, jm:'kom', cijena:inv.cijena},
-    {opis:`Nosiva konstrukcija (${krovNaziv})`, kol:n, jm:'kom', cijena:CFG.konstrukcija[krov]},
-    {opis:'Kablovi, DC/AC zaštita i razvodni ormar', kol:1, jm:'kpl', cijena:Math.round(CFG.zastita.osnovno + CFG.zastita.poKwp * kwp)},
-    {opis:'Montaža i puštanje u rad', kol:kwp, jm:'kWp', cijena:CFG.montazaPoKwp},
-    {opis:'Projektna dokumentacija i priključenje na mrežu', kol:1, jm:'kpl', cijena:CFG.dokumentacija}
-  ].map(s => ({...s, iznos: Math.round(s.kol * s.cijena * 100) / 100}));
-  const neto = stavke.reduce((a,s) => a + s.iznos, 0), pdv = neto * CFG.pdv, ukupno = neto + pdv;
-  return {n, kwp, inv, stavke, neto, pdv, ukupno, napomene};
-}
-
-let izabrana = 'prep', varijante = [], brojPR = '', godPotr = 0;
-function racunaj() {
-  const m = mjesecno(); godPotr = m * 12;
-  const prinos = CFG.prinos * (CFG.orijentacija[$('#orij').value] || 0.9);
-  const potrebno = godPotr / prinos;
-  varijante = CFG.varijante.map(v => {
-    const s = sistem(potrebno * v.k, $('#krov').value, $('#faza').value);
-    s.proiz = s.kwp * prinos;
-    s.usteda = Math.min(s.proiz, godPotr) * CFG.cijenaKwh + Math.max(0, s.proiz - godPotr) * CFG.cijenaViska;
-    s.povrat = s.usteda > 0 ? s.ukupno / s.usteda : 0;
-    s.pokrivenost = godPotr ? Math.min(100, s.proiz / godPotr * 100) : 0;
-    return {...v, s};
-  });
-  if (!brojPR) { const d = new Date(); brojPR = `PR-${d.getFullYear()}${String(d.getMonth()+1).padStart(2,'0')}${String(d.getDate()).padStart(2,'0')}-${Math.floor(1000 + Math.random()*9000)}`; }
-  $('#vars').innerHTML = varijante.map(v => `<button type="button" class="var" data-v="${v.id}" aria-pressed="${v.id === izabrana}">
-    ${v.id === 'prep' ? '<span class="tag">Preporuka</span>' : `<small>${esc(v.naziv)}</small>`}
-    <b>${n1.format(v.s.kwp)} kWp</b><small>${v.s.n} panela · pokriva ~${n0.format(v.s.pokrivenost)}%</small><br><strong>${KM(v.s.ukupno)}</strong></button>`).join('');
-  $$('.var').forEach(b => b.addEventListener('click', () => { izabrana = b.dataset.v; racunaj(); }));
-  predracun();
-}
-const trenutna = () => varijante.find(v => v.id === izabrana) || varijante[1];
-
-function predracun() {
-  const v = trenutna(), s = v.s, d = new Date(), vazi = new Date(Date.now() + CFG.vaziDana * 864e5);
-  const dat = x => x.toLocaleDateString(loc);
-  $('#pr').innerHTML = `
-    <div class="prhead"><div><h3>Predračun ${esc(brojPR)}</h3><div class="meta">Datum: ${dat(d)} · Važi do: ${dat(vazi)}</div></div>
-      <div class="meta"><b>${esc(CFG.firma)}</b><br>${esc(CFG.adresaFirme)}<br>${esc(CFG.telefon)}</div></div>
-    <p class="meta" style="margin-top:0">Kupac: <b>${esc($('#ime').value)}</b>, ${esc($('#adresa').value)} · ${esc($('#telefon').value)} · ${esc($('#email').value)}</p>
-    <p style="margin:6px 0 12px"><b>Solarna elektrana ${n1.format(s.kwp)} kWp</b> (${esc(v.naziv.toLowerCase())} varijanta)</p>
-    <table class="stack"><thead><tr><th>Stavka</th><th class="n">Količina</th><th class="n">Cijena</th><th class="n">Iznos</th></tr></thead>
-    <tbody>${s.stavke.map(x => `<tr><td>${esc(x.opis)}</td><td class="n">${n1.format(x.kol)} ${x.jm}</td><td class="n">${KM(x.cijena)}</td><td class="n">${KM(x.iznos)}</td></tr>`).join('')}</tbody></table>
-    <table><tfoot>
-      <tr><td>Osnovica</td><td class="n">${KM(s.neto)}</td></tr>
-      <tr><td>PDV ${n0.format(CFG.pdv*100)}%</td><td class="n">${KM(s.pdv)}</td></tr>
-      <tr class="tot"><td>Ukupno</td><td class="n">${KM(s.ukupno)}</td></tr></tfoot></table>
-    <div class="facts">
-      <div class="fact"><b>${n0.format(s.proiz)} kWh</b><span>proizvodnja godišnje</span></div>
-      <div class="fact"><b>~${n0.format(s.pokrivenost)}%</b><span>vaše potrošnje (${n0.format(godPotr)} kWh/god)</span></div>
-      <div class="fact"><b>${KM(s.usteda)}</b><span>ušteda godišnje, procjena</span></div>
-      <div class="fact"><b>~${n1.format(s.povrat)} god.</b><span>povrat ulaganja · krov ~${n0.format(s.n * CFG.panel.m2)} m²</span></div>
-    </div>
-    <p class="note">Informativni predračun napravljen na osnovu podataka koje ste unijeli. Konačna cijena se potvrđuje nakon izlaska na teren. Ušteda je procjena po cijeni struje od ${n2.format(CFG.cijenaKwh)} KM/kWh.</p>`;
-  $('#upoz').textContent = s.napomene.join(' ');
-}
-
-/* ---------- PRIHVATI / ODBIJ ---------- */
-$('#print').addEventListener('click', () => window.print());
-$('#prihvati').addEventListener('click', () => {
-  const e4 = $('#e4');
-  for (const k of [1,2,3]) { const g = provjeri(k); if (g) { e4.textContent = g; return; } }
-  if (!$('#saglasan').checked) { e4.textContent = 'Označite kvadratić da prihvatate predračun.'; return; }
-  if (/primjer\./.test(CFG.email)) { e4.textContent = 'Vlasnik sajta još nije podesio email za prijem (CFG.email).'; return; }
-  if (!/^https?:$/.test(location.protocol)) { e4.textContent = 'Slanje radi samo kad je sajt postavljen na internet (adresa počinje sa http:// ili https://). Iz fajla otvorenog sa računara ili iz pregleda fajla mejl se ne može poslati.'; return; }
-  e4.textContent = '';
-  const v = trenutna(), s = v.s, p = pin.getLatLng(), ime = $('#ime').value.trim();
-  const koord = `${p.lat.toFixed(6)}, ${p.lng.toFixed(6)}`;
-  $('#h_broj').value = brojPR;
-  $('#h_var').value = v.naziv;
-  $('#h_kwp').value = n1.format(s.kwp);
-  $('#h_pan').value = `${s.n} × ${CFG.panel.w} W`;
-  $('#h_inv').value = `${s.inv.kw} kW ${s.inv.faze === 1 ? 'monofazni' : 'trofazni'}`;
-  $('#h_uk').value = KM(s.ukupno) + ` (osnovica ${KM(s.neto)} + PDV ${KM(s.pdv)})`;
-  $('#h_stavke').value = s.stavke.map(x => `${x.opis}: ${n1.format(x.kol)} ${x.jm} × ${KM(x.cijena)} = ${KM(x.iznos)}`).join('\n');
-  $('#h_god').value = n0.format(godPotr);
-  $('#h_proiz').value = n0.format(s.proiz);
-  $('#h_map').value = `https://www.google.com/maps?q=${p.lat.toFixed(6)},${p.lng.toFixed(6)}&t=k`;
-  $('#h_koord').value = koord;
-  $('#h_subj').value = `Prihvaćen predračun ${brojPR} – ${ime}, ${n1.format(s.kwp)} kWp, ${KM(s.ukupno)}`;
-  $('#h_next').value = location.protocol.startsWith('http') ? location.href.split(/[?#]/)[0] + '?poslano=1' : '';
-  $('#h_auto').value = `Poštovani/a ${ime}, hvala što ste prihvatili predračun ${brojPR} za solarnu elektranu ${n1.format(s.kwp)} kWp (${KM(s.ukupno)} sa PDV). Javit ćemo vam se uskoro radi izlaska na teren. ${CFG.firma}, ${CFG.telefon}`;
-  if (!$('#h_next').value) $('#h_next').disabled = true;
-  const f = $('#f');
-  f.action = 'https://formsubmit.co/' + encodeURIComponent(CFG.email);
-  $('#salje').hidden = false;
-  clearTimeout(cekanje);
-  cekanje = setTimeout(() => {
-    $('#salje').hidden = true;
-    e4.textContent = `Slanje nije uspjelo ili traje predugo. Provjerite internet i pokušajte ponovo, ili nas nazovite na ${CFG.telefon}.`;
-  }, 30000);
-  try { f.submit(); }
-  catch (err) { clearTimeout(cekanje); $('#salje').hidden = true; e4.textContent = `Slanje nije uspjelo. Pokušajte ponovo ili nas nazovite na ${CFG.telefon}.`; }
-});
-let cekanje = 0;
-/* kad se klijent vrati dugmetom Nazad, skloni poruku "Šaljem" */
-window.addEventListener('pageshow', () => { clearTimeout(cekanje); $('#salje').hidden = true; });
-$('#odbij').addEventListener('click', () => { $('#wizard').hidden = true; $('#odbijeno').hidden = false; $('#odbijeno').scrollIntoView({behavior:'smooth'}); });
-$('#izmijeni').addEventListener('click', () => { $('#odbijeno').hidden = true; $('#wizard').hidden = false; idiNa(2); });
-
-/* povratak nakon slanja */
-if (new URLSearchParams(location.search).get('poslano') === '1') {
-  $('#wizard').hidden = true; $('#hvala').hidden = false;
-  history.replaceState(null, '', location.pathname + '#kalkulator');
-  setTimeout(() => $('#hvala').scrollIntoView(), 100);
-}
-}
-</script>
+<script type="module" src="js/app.js"></script>
 </body>
 </html>
