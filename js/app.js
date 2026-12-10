@@ -53,28 +53,26 @@ function main() {
   ];
   let preskoceno = false;
   const lines = $('#lines');
+  const pauza = ms => new Promise(r => setTimeout(r, ms));   // uvod se uvijek odvrti do kraja (osim na „Preskoči“)
   async function uvod() {
-    let vidjeno = false; try { vidjeno = sessionStorage.getItem('uvod') === '1'; } catch (e) {}
-    if (vidjeno || reduced) return pokaziStart();
     for (const t of LINIJE) {
       if (preskoceno) return;
       const p = document.createElement('p'); p.className = 'line';
       p.innerHTML = t.split(' ').map((w, i) => `<span class="w" style="--i:${i}">${esc(w)}</span>`).join(' ');
       lines.replaceChildren(p);
-      await wait(40); p.classList.add('on');
-      await wait(900 + t.split(' ').length * 70 + 1200);
+      await pauza(40); p.classList.add('on');
+      await pauza(900 + t.split(' ').length * 70 + 1200);
       if (preskoceno) return;
-      p.classList.add('off'); await wait(480);
+      p.classList.add('off'); await pauza(480);
     }
     pokaziStart();
   }
   function pokaziStart() {
-    preskoceno = true; try { sessionStorage.setItem('uvod', '1'); } catch (e) {}
+    preskoceno = true;
     $('#intro').classList.add('done'); $('#start').classList.add('on');
     setTimeout(() => { if (matchMedia('(pointer:fine)').matches) $('#addr').focus(); }, 300);
   }
   $('#skip').addEventListener('click', pokaziStart);
-  $('#intro').addEventListener('click', e => { if (!$('#intro').classList.contains('done') && !e.target.closest('.skip')) pokaziStart(); });
   uvod();
 
   /* ================= ADRESA ================= */
