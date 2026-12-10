@@ -159,7 +159,7 @@ function main() {
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     lyr.panels = L.layerGroup().addTo(map);
     map.on('click', e => { if (S.step === 1) klikNaMapu(e.latlng); });
-    new ResizeObserver(() => map.invalidateSize({ pan: false })).observe($('#mapwrap'));
+    new ResizeObserver(() => map.invalidateSize({ pan: false })).observe($('#map'));
   }
   const proj = () => (P ||= projekcija(S.ll.lat, S.ll.lng));
   const uXY = Q => Q.map(proj().xy);
@@ -505,9 +505,12 @@ function main() {
     $('#progBar').style.width = (Math.min(k + 1, 4) / 4 * 100) + '%';
     $('#next').textContent = DUGME[k] || ''; $('#foot').hidden = k === 4; $('#err').textContent = '';
     $('#back').hidden = k === 4;
-    $('#scroll').scrollTop = 0;
+    $('#scroll').scrollTop = 0; window.scrollTo(0, 0);
     if (map) {
       rucke(k === 1);
+      // na telefonu, kad mapa samo prikazuje rezultat, prst po mapi skroluje stranicu
+      const samoPrikaz = k !== 1 && matchMedia('(max-width:899px)').matches;
+      ['dragging', 'touchZoom'].forEach(h => samoPrikaz ? map[h].disable() : map[h].enable());
       if (k !== 3 && k !== 4) lyr.panels.clearLayers();
       if (k === 1 && S.roof) { racunajKrov(); racunajDvoriste(); }
       setTimeout(() => {

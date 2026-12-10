@@ -195,6 +195,28 @@ body.s4 .mapwrap{height:36%}
 .ovin svg{display:block;margin:0 auto;height:auto;background:#fff;box-shadow:0 1px 8px rgba(0,0,0,.12)}
 body.ovon .app{visibility:hidden}
 
+/* ===== telefon: cijela stranica se skroluje (zaglavlje, mapa i sadržaj zajedno) ===== */
+@media (max-width:899px){
+  html,body{height:auto}
+  body{overflow-x:hidden;overflow-y:auto}
+  body.ovon{overflow:hidden}
+  .app{position:relative;inset:auto;display:block;min-height:100vh;min-height:100svh}
+  .bar{padding-top:10px}
+  .split{display:block}
+  .mapwrap{height:56vh;height:56svh}
+  body.s2 .mapwrap{height:0}
+  body.s3 .mapwrap{height:46vh;height:46svh}
+  body.s4 .mapwrap{height:36vh;height:36svh}
+  /* sama mapa nikad nema visinu 0 (inače Leaflet odzumira na cijeli svijet) */
+  #map{bottom:auto;height:56vh;height:56svh}
+  body.s3 #map{height:46vh;height:46svh}
+  body.s4 #map{height:36vh;height:36svh}
+  .sheet{display:block}
+  .scroll{overflow:visible;padding:20px 20px 6px}
+  .foot{position:sticky;bottom:0;z-index:1100;padding:10px 20px calc(12px + var(--safeB));box-shadow:0 -1px 0 var(--line)}
+  .foot{border-top:0}
+}
+
 /* ===== računar ===== */
 @media (min-width:900px){
   body{background:var(--soft)}
@@ -208,3 +230,10 @@ body.ovon .app{visibility:hidden}
 }
 @media (max-width:380px){.big{font-size:34px}.two{grid-template-columns:1fr}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;animation-delay:0s!important;transition-delay:0s!important}}
+/* uvodni tekst se animira uvijek, i kad je na telefonu uključeno „smanji pokrete“ */
+@media (prefers-reduced-motion:reduce){
+  .line .w{transition-duration:.7s!important;transition-delay:calc(var(--i) * 70ms)!important}
+  .line.off{transition-duration:.5s!important}
+  .start{transition-duration:.7s!important}
+  .intro{transition-duration:.6s,0s!important;transition-delay:0s,.6s!important}
+}
