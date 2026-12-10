@@ -132,7 +132,30 @@ function main() {
   function initMap() {
     if (map) return;
     map = L.map('map', { zoomControl: false, preferCanvas: true, maxZoom: 21, zoomSnap: .5, tap: false });
-    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Snimak © Esri' }).addTo(map);
+    const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer';
+    const sat = L.tileLayer(ESRI + '/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Snimak © Esri' }).addTo(map);
+    // Esri na nekim mjestima ima oštrije snimke (z19/z20). Provjeri za trenutni kraj i koristi najbolji koji postoji.
+    let nzKljuc = '';
+    const plocica = (ll, z) => {
+      const n = 2 ** z, r = ll.lat * Math.PI / 180;
+      return [Math.floor((ll.lng + 180) / 360 * n), Math.floor((1 - Math.log(Math.tan(r) + 1 / Math.cos(r)) / Math.PI) / 2 * n)];
+    };
+    async function najboljiSnimak() {
+      if (map.getZoom() < 16) return;
+      const c = map.getCenter(), k = plocica(c, 15).join('/');
+      if (k === nzKljuc) return;
+      nzKljuc = k;
+      let z = 18;
+      for (const t of [20, 19]) {
+        const [x, y] = plocica(c, t);
+        try {
+          const j = await fetch(`${ESRI}/tilemap/${t}/${y}/${x}/1/1`).then(r => r.json());
+          if (j && j.data && j.data[0]) { z = t; break; }
+        } catch (e) { break; }
+      }
+      if (k === nzKljuc && sat.options.maxNativeZoom !== z) { map.removeLayer(sat); sat.options.maxNativeZoom = z; sat.addTo(map); }
+    }
+    map.on('moveend', najboljiSnimak);
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     lyr.panels = L.layerGroup().addTo(map);
     map.on('click', e => { if (S.step === 1) klikNaMapu(e.latlng); });
