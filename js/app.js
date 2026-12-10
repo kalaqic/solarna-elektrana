@@ -1,6 +1,7 @@
 import { PANEL, projekcija, povrsina, unutra, pravougaonik, rasporedKrov, rasporedTlo, faktorOrijentacije, strana } from './geo.js';
 import { procitajRacun } from './bill.js';
 import { zgradeOkolo } from './vt.js';
+import { crtez } from './crtez.js';
 
 /* =====================================================================
    PODEŠAVANJA (cijene su primjer – unesi svoje, u KM)
@@ -19,6 +20,7 @@ const CFG = {
     { kw: 15, faze: 3, c: 4300 }, { kw: 20, faze: 3, c: 5200 }, { kw: 25, faze: 3, c: 6100 },
     { kw: 30, faze: 3, c: 7000 }, { kw: 40, faze: 3, c: 8900 }, { kw: 50, faze: 3, c: 10500 }
   ],
+  maksKwp: 10.8,                         // najveća elektrana za domaćinstvo (kupac-proizvođač); 24 × 450 W
   dcAc: 1.2,
   konstrukcija: { kosi: 65, ravni: 95, tlo: 130 },  // KM po panelu
   zastita: { osnovno: 450, poKwp: 60 },
@@ -255,7 +257,13 @@ function main() {
       const u = r.u, v = { x: -u.y, y: u.x }, V = Q.map(p => p.x * v.x + p.y * v.y), U = Q.map(p => p.x * u.x + p.y * u.y);
       const vm = (Math.min(...V) + Math.max(...V)) / 2, a0 = Math.min(...U) + .3, a1 = Math.max(...U) - .3;
       const pt = s => proj().ll({ x: u.x * s + v.x * vm, y: u.y * s + v.y * vm });
-      lyr.ridge = L.polyline([pt(a0), pt(a1)], { color: '#fff', weight: 1.5, dashArray: '5 5', interactive: false }).addTo(map);
+      // sljeme: klik na liniju (ili dugme na sredini) okreće smjer krova
+      const A = pt(a0), B = pt(a1), M = pt((a0 + a1) / 2);
+      lyr.ridge = L.layerGroup([
+        L.polyline([A, B], { color: '#fff', weight: 2, dashArray: '6 5', interactive: false }),
+        L.polyline([A, B], { color: '#fff', weight: 26, opacity: 0, bubblingMouseEvents: false }).on('click', okreniSljeme),
+        L.marker(M, { icon: L.divIcon({ className: 'rbtn', html: '<i><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M3 6.5h9.5L10 4M13 9.5H3.5L6 12" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></i>', iconSize: [36, 36] }), title: 'Okreni smjer sljemena', keyboard: true, bubblingMouseEvents: false }).on('click', okreniSljeme)
+      ]).addTo(map);
     }
   }
   function racunajDvoriste() {
@@ -266,7 +274,12 @@ function main() {
     tag('yard', `<i></i>Dvorište · ${fmt(a)} m²`);
   }
   $$('input[name="Tip krova"]').forEach(r => r.addEventListener('change', () => { S.tip = r.value; racunajKrov(); }));
-  $('#swap').addEventListener('click', () => { S.swap = !S.swap; racunajKrov(); });
+  function okreniSljeme(e) {
+    if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent);
+    S.swap = !S.swap; racunajKrov();
+    if (S.step === 3) prikaziRezultat();
+  }
+  $('#swap').addEventListener('click', () => okreniSljeme());
   $('#yardAdd').addEventListener('click', () => {
     const Q = uXY(S.roof), x0 = Math.min(...Q.map(p => p.x)), x1 = Math.max(...Q.map(p => p.x)), y0 = Math.min(...Q.map(p => p.y));
     const cx = (x0 + x1) / 2, top = y0 - 3, w = 7, h = 9;
@@ -352,12 +365,16 @@ function main() {
     const Y0 = prinos(S.ll.lat), kWp1 = PANEL.wp / 1000;
     const rk = rasporedKrov(uXY(S.roof), S.tip, S.swap), tiltF = S.tip === 'ravni' ? .95 : 1;
     const kand = [];
-    rk.lica.forEach(l => l.p.forEach(p => kand.push({ C: p.C, e: kWp1 * Y0 * faktorOrijentacije(l.dev) * tiltF, gdje: S.tip, az: l.az })));
-    if (S.yard) rasporedTlo(uXY(S.yard)).lica[0].p.forEach(p => kand.push({ C: p.C, e: kWp1 * Y0, gdje: 'tlo', az: 180 }));
-    const E = S.godisnje, kapE = kand.reduce((s, k) => s + k.e, 0);
-    let n = kand.length;
-    if (S.mode === 'pokri') { let s = 0; n = 0; while (n < kand.length && s < E) s += kand[n++].e; n = Math.max(Math.min(6, kand.length), n); }
+    // redoslijed: južna/bočna strana krova, pa dvorište, pa sjeverna strana krova
+    rk.lica.forEach((l, li) => l.p.forEach(p => kand.push({ C: p.C, r: p.r, li, e: kWp1 * Y0 * faktorOrijentacije(l.dev) * tiltF, gdje: S.tip, az: l.az, pr: l.sjever ? 2 : 0 })));
+    if (S.yard) rasporedTlo(uXY(S.yard)).lica[0].p.forEach(p => kand.push({ C: p.C, r: p.r, li: -1, e: kWp1 * Y0, gdje: 'tlo', az: 180, pr: 1 }));
+    kand.sort((a, b) => a.pr - b.pr);
+    const nMax = Math.max(1, Math.floor(CFG.maksKwp / kWp1 + 1e-9)), dost = Math.min(kand.length, nMax);
+    const E = S.godisnje, kapE = kand.slice(0, dost).reduce((s, k) => s + k.e, 0);
+    let n = dost;
+    if (S.mode === 'pokri') { let s = 0; n = 0; while (n < dost && s < E) s += kand[n++].e; n = Math.max(Math.min(6, dost), n); }
     const sel = kand.slice(0, n), kwp = n * kWp1, prod = sel.reduce((s, k) => s + k.e, 0);
+    const ograniceno = kand.length > nMax && n === nMax, nSjever = sel.filter(k => k.pr === 2).length;
     const nTlo = sel.filter(k => k.gdje === 'tlo').length, nKrov = n - nTlo;
     const inv = CFG.inverteri.find(i => i.kw * CFG.dcAc >= kwp) || CFG.inverteri[CFG.inverteri.length - 1];
     const st = [
@@ -372,7 +389,7 @@ function main() {
     const neto = st.reduce((s, x) => s + x.i, 0), uk = neto * (1 + CFG.pdv);
     const vlastito = Math.min(prod, E), visak = Math.max(0, prod - E);
     const usteda = vlastito * S.cijena, prodaja = visak * CFG.cijenaProdaje;
-    return { kand, sel, n, kwp, prod, E, kapE, inv, st, neto, uk, usteda, prodaja, visak, pokriva: E ? prod / E : 0, povrat: (usteda + prodaja) > 0 ? uk / (usteda + prodaja) : 0, Y0, nTlo };
+    return { kand, sel, n, kwp, prod, E, kapE, inv, st, neto, uk, usteda, prodaja, visak, pokriva: E ? prod / E : 0, povrat: (usteda + prodaja) > 0 ? uk / (usteda + prodaja) : 0, Y0, nTlo, rk, ograniceno, nSjever };
   }
   function crtajPanele(R) {
     lyr.panels.clearLayers();
@@ -394,9 +411,13 @@ function main() {
     const pct = Math.round(R.pokriva * 100);
     $('#cov').textContent = Math.min(pct, 999) + '%';
     $('#cov').className = 'mid ' + (pct >= 95 ? 'ok' : 'warn');
-    $('#sysNote').textContent = !R.kand.length ? 'Na označenu površinu ne stane nijedan panel. Vratite se i povećajte oznaku krova ili dodajte dvorište.'
-      : pct < 95 ? `Na krov stane ${R.kand.length} panela, što pokriva ${pct}% vaše potrošnje.${S.yard ? '' : ' Dodajte dvorište da pokrijete više.'}`
-      : S.mode === 'max' ? `Sav raspoloživi prostor: ${fmt(R.visak)} kWh godišnje viška ide u mrežu na prodaju.` : `Elektrana pravljena tačno po vašoj potrošnji.`;
+    const maks = fmt(CFG.maksKwp, 1) + ' kWp';
+    let nota = !R.kand.length ? 'Na označenu površinu ne stane nijedan panel. Vratite se i povećajte oznaku krova ili dodajte dvorište.'
+      : pct < 95 ? (R.ograniceno ? `Elektrana je ograničena na ${maks}, koliko najviše smije imati domaćinstvo, i pokriva ${pct}% vaše potrošnje.`
+        : `Na krov stane ${R.kand.length} ${panela(R.kand.length)}, što pokriva ${pct}% vaše potrošnje.${S.yard ? '' : ' Dodajte dvorište da pokrijete više.'}`)
+      : S.mode === 'max' ? `Sav raspoloživi prostor${R.ograniceno ? ` do ${maks}, koliko najviše smije imati domaćinstvo` : ''}: ${fmt(R.visak)} kWh godišnje viška ide u mrežu na prodaju.` : `Elektrana pravljena tačno po vašoj potrošnji.`;
+    if (R.nSjever) nota += ` ${R.nSjever} ${panela(R.nSjever)} ${R.nSjever % 10 >= 2 && R.nSjever % 10 <= 4 && (R.nSjever % 100 < 12 || R.nSjever % 100 > 14) ? 'su' : 'je'} na sjevernoj strani krova, koja daje oko 40% manje struje od južne.`;
+    $('#sysNote').textContent = nota;
     $('#rPan').textContent = `${R.n} × ${PANEL.wp} W`;
     $('#rInv').textContent = `${R.inv.kw} kW`;
     $('#rProd').textContent = fmt(R.prod) + ' kWh';
@@ -412,7 +433,64 @@ function main() {
     $('#items').innerHTML = `<table>${R.st.map(x => `<tr><td>${esc(x.o)}<br><small>${fmt(x.k, 2)} ${x.j} × ${KM(x.c)}</small></td><td>${KM(x.i)}</td></tr>`).join('')}
       <tr class="s"><td>Ukupno bez PDV-a</td><td>${KM(R.neto)}</td></tr><tr><td>PDV ${Math.round(CFG.pdv * 100)}%</td><td>${KM(R.uk - R.neto)}</td></tr><tr class="s"><td>Ukupno sa PDV-om</td><td>${KM(R.uk)}</td></tr></table>`;
     crtajPanele(R);
+    nacrtaj(R);
   }
+  function panela(n) { const j = n % 10, d = n % 100; return j === 1 && d !== 11 ? 'panel' : 'panela'; }
+
+  /* ================= TEHNIČKI CRTEŽ ================= */
+  let crtezSvg = '';
+  function nacrtaj(R) {
+    crtezSvg = crtez({
+      roof: uXY(S.roof), tip: S.tip, rk: R.rk, yard: S.yard ? uXY(S.yard) : null,
+      paneli: R.sel.map(k => ({ C: k.C, li: k.li, r: k.r })),
+      adresa: S.adresa, n: R.n, kwp: R.kwp, inv: R.inv, nTlo: R.nTlo
+    });
+    $('#crtez').innerHTML = crtezSvg;
+    $('#crtezBlok').hidden = !R.n;
+  }
+  const ov = $('#crtezOv'), ovIn = $('#crtezIn');
+  let zum = 1;
+  function zumiraj(z, cx, cy) {
+    const sv = ovIn.querySelector('svg'); if (!sv) return;
+    const st = ovIn.getBoundingClientRect(), x = cx ?? st.width / 2, y = cy ?? st.height / 2;
+    const fx = (ovIn.scrollLeft + x) / sv.clientWidth, fy = (ovIn.scrollTop + y) / sv.clientHeight;
+    zum = Math.max(1, Math.min(5, z));
+    sv.style.width = (osnova() * zum) + 'px';
+    ovIn.scrollLeft = fx * sv.clientWidth - x; ovIn.scrollTop = fy * sv.clientHeight - y;
+  }
+  const osnova = () => Math.min(ovIn.clientWidth - 24, 1100);
+  function otvoriCrtez() {
+    ovIn.innerHTML = crtezSvg.replaceAll('srafura', 'srafuraOv'); ov.hidden = false; body.classList.add('ovon');
+    zum = innerWidth < 700 ? 1.9 : 1; zumiraj(zum); ovIn.scrollLeft = 0; ovIn.scrollTop = 0;
+    history.pushState({ s: S.step, ov: 1 }, '');
+  }
+  function zatvoriCrtez() { ov.hidden = true; body.classList.remove('ovon'); ovIn.innerHTML = ''; }
+  $('#crtez').addEventListener('click', otvoriCrtez);
+  $('#crtezOtvori').addEventListener('click', otvoriCrtez);
+  $('#crtezX').addEventListener('click', () => history.back());
+  $('#zPlus').addEventListener('click', () => zumiraj(zum * 1.4));
+  $('#zMinus').addEventListener('click', () => zumiraj(zum / 1.4));
+  let pinch = null;
+  ovIn.addEventListener('touchstart', e => { if (e.touches.length === 2) { const [a, b] = e.touches; pinch = { d: Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY), z: zum }; } }, { passive: true });
+  ovIn.addEventListener('touchmove', e => {
+    if (!pinch || e.touches.length !== 2) return; e.preventDefault();
+    const [a, b] = e.touches, r = ovIn.getBoundingClientRect();
+    zumiraj(pinch.z * Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY) / pinch.d, (a.clientX + b.clientX) / 2 - r.left, (a.clientY + b.clientY) / 2 - r.top);
+  }, { passive: false });
+  ovIn.addEventListener('touchend', () => { pinch = null; });
+  ovIn.addEventListener('wheel', e => { if (!e.ctrlKey && !e.metaKey) return; e.preventDefault(); const r = ovIn.getBoundingClientRect(); zumiraj(zum * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+  $('#crtezPng').addEventListener('click', () => {
+    const sv = new DOMParser().parseFromString(crtezSvg, 'image/svg+xml').documentElement;
+    const vb = sv.getAttribute('viewBox').split(' ').map(Number), px = 12;   // 12 px po mm ≈ 300 dpi
+    const img = new Image(), url = URL.createObjectURL(new Blob([crtezSvg], { type: 'image/svg+xml' }));
+    img.onload = () => {
+      const c = document.createElement('canvas'); c.width = Math.round(vb[2] * px); c.height = Math.round(vb[3] * px);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(img, 0, 0, c.width, c.height);
+      URL.revokeObjectURL(url);
+      c.toBlob(b => { const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'crtez-solarne-elektrane.png'; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000); }, 'image/png');
+    };
+    img.src = url;
+  });
   $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => { S.mode = r.value; prikaziRezultat(); }));
 
   /* ================= KORACI ================= */
@@ -443,7 +521,7 @@ function main() {
     if (push) history.pushState({ s: k }, '');
   }
   history.replaceState({ s: 0 }, '');
-  addEventListener('popstate', e => { const s = e.state ? e.state.s : 0; if (s === 4 || S.step === 4) { history.pushState({ s: S.step }, ''); return; } idiNa(s, false); });
+  addEventListener('popstate', e => { if (!ov.hidden) { zatvoriCrtez(); return; } const s = e.state ? e.state.s : 0; if (s === 4 || S.step === 4) { history.pushState({ s: S.step }, ''); return; } idiNa(s, false); });
   $('#back').addEventListener('click', () => history.back());
 
   $('#next').addEventListener('click', () => {

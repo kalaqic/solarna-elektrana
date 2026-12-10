@@ -74,10 +74,10 @@ export function strana(az) { return ['sjever', 'sjeveroistok', 'istok', 'jugoist
 
 /* raspored panela u jednoj površini (poligon u lokalnim metrima)
    u = smjer redova, n = smjer prema kojem paneli gledaju (nadole niz krov) */
-function mreza(P, u, n, dubina, razmak, margina) {
+function mreza(P, u, n, dubina, razmak, margina, w = PANEL.w) {
   const U = P.map(p => dot(p, u)), V = P.map(p => dot(p, n));
   const u0 = Math.min(...U), u1 = Math.max(...U), v0 = Math.min(...V), v1 = Math.max(...V);
-  const w = PANEL.w, g = .02, kol = Math.floor((u1 - u0 - 2 * margina + g) / (w + g));
+  const g = .02, kol = Math.floor((u1 - u0 - 2 * margina + g) / (w + g));
   if (kol < 1) return [];
   const start = u0 + (u1 - u0 - (kol * (w + g) - g)) / 2, sred = (u0 + u1) / 2;
   const out = [];
@@ -109,10 +109,15 @@ export function rasporedKrov(Q, tip, zamijeni) {
       const n = { x: v.x * s, y: v.y * s };
       const pol = odsijeci(Q, n, vm * s + .15);           // polovina krova bez pojasa uz sljeme
       const az = azimut(n), dev = odstupanje(az);
-      lica.push({ n, az, dev, pol, p: mreza(pol, u, n, PANEL.l * Math.cos(30 * Math.PI / 180), PANEL.l * Math.cos(30 * Math.PI / 180) + .02, .35) });
+      // probaj panele uspravno i položeno, uzmi ono gdje ih više stane
+      const c = Math.cos(30 * Math.PI / 180);
+      const A = mreza(pol, u, n, PANEL.l * c, PANEL.l * c + .02, .35);
+      const B = mreza(pol, u, n, PANEL.w * c, PANEL.w * c + .02, .35, PANEL.l);
+      const lezece = B.length > A.length;
+      lica.push({ n, az, dev, pol, p: lezece ? B : A, lezece });
     }
     lica.sort((a, b) => a.dev - b.dev);
-    if (lica[1].dev > 100) lica[1].p = [];                 // sjevernu stranu ne koristimo
+    lica.forEach(l => { l.sjever = l.dev > 100; });        // sjeverna strana: koristi se tek kad južna nije dovoljna
   } else {
     // ravni krov: redovi uz onu ivicu zgrade koja je bliža pravcu istok-zapad, paneli gledaju na južniju stranu
     const kand = [u, v].map(a => ({ a, n: { x: -a.y, y: a.x } }))

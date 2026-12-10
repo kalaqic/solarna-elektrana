@@ -83,7 +83,7 @@
 
           <ul class="rows">
             <li><span>Krov gleda prema</span><b id="roofDir">–</b></li>
-            <li id="swapRow"><span>Sljeme krova</span><button type="button" class="link sm" id="swap">Zamijeni smjer</button></li>
+            <li id="swapRow"><span>Sljeme krova <small class="hintsm">ili dodirnite isprekidanu liniju na snimku</small></span><button type="button" class="link sm" id="swap">Okreni</button></li>
             <li><span>Površina krova</span><b id="roofSurf">–</b></li>
           </ul>
 
@@ -164,6 +164,15 @@
           <div class="bars two-c" id="moBars"></div>
           <p class="legend"><i class="k c"></i>potrošnja <i class="k p"></i>proizvodnja</p>
 
+          <div id="crtezBlok" class="crtezBlok">
+            <p class="label sp">Tehnički crtež</p>
+            <button type="button" class="crtez" id="crtez" aria-label="Otvori tehnički crtež"></button>
+            <div class="crtezDug">
+              <button type="button" class="link sm" id="crtezOtvori">Otvori uvećano</button>
+              <button type="button" class="link sm" id="crtezPng">Preuzmi sliku</button>
+            </div>
+          </div>
+
           <details class="items"><summary>Šta ulazi u cijenu</summary><div id="items"></div></details>
           <p class="note">Procjena na osnovu vašeg računa, površine krova i prosječnog sunca za vašu lokaciju. Tačnu ponudu dobijate nakon izlaska na teren.</p>
 
@@ -200,6 +209,16 @@
       </div>
     </form>
   </main>
+</div>
+
+<div class="ov" id="crtezOv" hidden role="dialog" aria-label="Tehnički crtež">
+  <div class="ovbar">
+    <b>Tehnički crtež</b>
+    <button type="button" class="ico" id="zMinus" aria-label="Umanji"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M5 10h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button type="button" class="ico" id="zPlus" aria-label="Uvećaj"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M5 10h10M10 5v10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+    <button type="button" class="ico" id="crtezX" aria-label="Zatvori"><svg width="20" height="20" viewBox="0 0 20 20"><path d="M5 5l10 10M15 5L5 15" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  </div>
+  <div class="ovin" id="crtezIn"></div>
 </div>
 
 <div class="sending" id="salje" hidden><span class="spin"></span>Šaljem upit…</div>
