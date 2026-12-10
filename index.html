@@ -3,310 +3,207 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<title>Solarna elektrana za vašu kuću – predračun za 3 minute</title>
-<meta name="description" content="Označite krov na mapi, unesite potrošnju sa računa i odmah pogledajte svoju solarnu elektranu u 3D, sa predračunom, uštedom i povratom ulaganja.">
-<meta name="theme-color" content="#0f1c2b">
+<meta name="theme-color" content="#ffffff">
+<title>Solarna elektrana za vaš krov</title>
+<meta name="description" content="Upišite adresu, označite krov i priložite račun za struju. Odmah vidite koliko panela stane, koliko košta i za koliko se isplati.">
 <script>
-  /* odgovor FormSubmita se učitava u skriveni okvir: javi glavnoj stranici i ne pokreći ništa */
+  /* odgovor FormSubmita u skrivenom okviru: javi glavnoj stranici i ne pokreći aplikaciju */
   if (window.top !== window.self && /[?&]poslano=1/.test(location.search)) {
-    window.__uOkviru = true;
+    window.__okvir = true;
     try { parent.postMessage('solar-poslano', location.origin); } catch (e) {}
   }
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
-<link rel="stylesheet" href="css/style.css">
-<script type="importmap">
-{ "imports": {
-  "three": "https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.js",
-  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.170.0/examples/jsm/"
-} }
-</script>
+<link rel="stylesheet" href="css/app.css">
 </head>
 <body>
-<div id="bg" aria-hidden="true"></div>
-<div id="bgN" aria-hidden="true"></div>
-<div id="stage"><div class="stage-load" id="stageLoad"><span></span>Učitavam 3D model…</div><p class="slot-hint">Prevucite da okrenete kuću</p></div>
 
-<!-- ================= POČETNA ================= -->
-<div id="landing">
-  <header class="top wrap">
-    <a class="logo" href="#" aria-label="Početna">
-      <svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="8" fill="#f5b301"/><g stroke="#f5b301" stroke-width="2.6" stroke-linecap="round"><path d="M17 2.5v4.5M17 27v4.5M2.5 17H7M27 17h4.5M6.7 6.7l3.2 3.2M24.1 24.1l3.2 3.2M6.7 27.3l3.2-3.2M24.1 9.9l3.2-3.2"/></g></svg>
-      <span data-firma></span>
-    </a>
-    <nav class="nav">
-      <a href="#kako">Kako radi</a>
-      <a href="#pitanja">Česta pitanja</a>
-      <a class="tel" data-tel href="#"></a>
-    </nav>
-  </header>
+<!-- ============ UVOD + ADRESA ============ -->
+<section id="intro" class="intro">
+  <button type="button" class="skip" id="skip">Preskoči</button>
+  <div class="intro-in">
+    <div class="lines" id="lines" aria-live="polite"></div>
 
-  <section class="hero">
-    <div class="wrap hero-grid">
-      <div class="hero-copy">
-        <p class="kicker"><span class="dot"></span>Solarne elektrane za kuće</p>
-        <h1>Pogledajte svoju solarnu elektranu prije nego što je kupite.</h1>
-        <p class="lead">Označite krov, unesite potrošnju sa računa za struju i za 3 minute vidite koliko panela vam treba, koliko košta i za koliko godina se isplati. Sve u 3D, sa predračunom.</p>
-        <div class="cta-row">
-          <a class="btn sun big" href="#kalkulator" data-open>Napravi moj predračun
-            <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M4 10h11M11 5l5 5-5 5" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/></svg></a>
-          <a class="btn ghost big" href="#pitanja">Česta pitanja</a>
-        </div>
-        <ul class="trust">
-          <li><b>3 min</b><span>do predračuna</span></li>
-          <li><b>0 KM</b><span>bez obaveze</span></li>
-          <li><b>1 klik</b><span>za prihvatanje</span></li>
-        </ul>
-      </div>
-      <div class="hero-slot" id="slot"></div>
+    <div class="start" id="start">
+      <p class="eyebrow">Korak 1 od 4</p>
+      <h1>Gdje je vaša kuća?</h1>
+      <p class="muted">Upišite adresu. Na satelitskom snimku ćemo pronaći vaš krov i izračunati koliko panela na njega stane.</p>
+      <form class="addr" id="addrForm" autocomplete="off">
+        <input type="text" id="addr" placeholder="Ulica i broj, mjesto" aria-label="Adresa" enterkeyhint="search">
+        <button type="submit" class="btn">Pronađi</button>
+      </form>
+      <ul class="list" id="rez"></ul>
+      <button type="button" class="link" id="gps">
+        <svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="3.2" fill="currentColor"/><circle cx="10" cy="10" r="7" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        Koristi moju trenutnu lokaciju
+      </button>
     </div>
-  </section>
+  </div>
+</section>
 
-  <section class="band" id="kako">
-    <div class="wrap">
-      <h2>Kako radi</h2>
-      <p class="sub">Bez čekanja na poziv i bez pitanja na telefon. Sve što inače pitate, kalkulator vam pokaže odmah.</p>
-      <div class="steps3">
-        <article>
-          <svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 44s14-13.5 14-24a14 14 0 1 0-28 0c0 10.5 14 24 14 24z" fill="#f5b301"/><circle cx="24" cy="20" r="5.5" fill="#0f1c2b"/></svg>
-          <h3>Označite svoj krov</h3>
-          <p>Pronađite kuću na satelitskoj mapi i stavite pin tačno na krov. Tako znamo gdje dolazimo i kako je krov okrenut.</p>
-        </article>
-        <article>
-          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="9" y="5" width="30" height="38" rx="4" fill="#fff" stroke="#0f1c2b" stroke-width="2.5"/><path d="M15 15h18M15 22h18M15 29h10" stroke="#0f1c2b" stroke-width="2.5" stroke-linecap="round"/><path d="M28 30l3 3 6-7" stroke="#1d7a46" stroke-width="3" fill="none" stroke-linecap="round"/></svg>
-          <h3>Unesite potrošnju</h3>
-          <p>Upišite kWh ili iznos sa računa za struju i priložite sliku računa. Kuća u 3D odmah dobija panele po vašoj mjeri.</p>
-        </article>
-        <article>
-          <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="5" y="14" width="38" height="22" rx="3" fill="#16365f" transform="skewX(-8)"/><path d="M12 14l-3 22M22 14l-3 22M32 14l-3 22M7 25h36" stroke="#9db7d9" stroke-width="1.5"/><circle cx="38" cy="10" r="6" fill="#f5b301"/></svg>
-          <h3>Prihvatite predračun</h3>
-          <p>Vidite cijenu sa PDV-om, proizvodnju, uštedu i povrat ulaganja. Prihvatite jednim klikom i javljamo vam se za izlazak na teren.</p>
-        </article>
-      </div>
-    </div>
-  </section>
-
-  <section class="band faq" id="pitanja">
-    <div class="wrap faq-grid">
-      <div>
-        <h2>Česta pitanja</h2>
-        <p class="sub">Odgovori na ono što nas najčešće pitate. Ako ovdje nema vašeg pitanja, napišite ga u napomeni uz predračun.</p>
-      </div>
-      <div id="faq"></div>
-    </div>
-  </section>
-
-  <section class="cta-band">
-    <div class="wrap cta-inner">
-      <div>
-        <h2>Koliko vam panela treba?</h2>
-        <p>Odgovor dobijete za 3 minute, sa predračunom i 3D prikazom vaše kuće.</p>
-      </div>
-      <a class="btn sun big" href="#kalkulator" data-open>Napravi moj predračun</a>
-    </div>
-  </section>
-
-  <footer class="foot">
-    <div class="wrap foot-inner">
-      <div><b data-firma></b><br><span data-adresa></span></div>
-      <div>Telefon: <a data-tel href="#"></a><br>Email: <a data-mail href="#"></a></div>
-      <p class="small">Predračun iz kalkulatora je informativan. Konačnu ponudu dajemo nakon izlaska na teren.</p>
-    </div>
-  </footer>
-</div>
-
-<!-- ================= KONFIGURATOR ================= -->
-<div id="builder" aria-hidden="true">
-  <div class="b-top">
-    <a class="logo sm" href="#" data-close aria-label="Nazad na početnu">
-      <svg width="28" height="28" viewBox="0 0 34 34" aria-hidden="true"><circle cx="17" cy="17" r="8" fill="#f5b301"/><g stroke="#f5b301" stroke-width="2.6" stroke-linecap="round"><path d="M17 2.5v4.5M17 27v4.5M2.5 17H7M27 17h4.5M6.7 6.7l3.2 3.2M24.1 24.1l3.2 3.2M6.7 27.3l3.2-3.2M24.1 9.9l3.2-3.2"/></g></svg>
-      <span data-firma></span>
-    </a>
-    <ol class="prog" id="prog">
-      <li class="on"><i>1</i><span>Lokacija</span></li>
-      <li><i>2</i><span>Potrošnja i krov</span></li>
-      <li><i>3</i><span>Kontakt</span></li>
-      <li><i>4</i><span>Predračun</span></li>
-    </ol>
-    <button type="button" class="close" data-close aria-label="Zatvori konfigurator">
-      <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true"><path d="M3 3l12 12M15 3L3 15" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+<!-- ============ APLIKACIJA ============ -->
+<div id="app" class="app" hidden>
+  <header class="bar">
+    <button type="button" class="ico" id="back" aria-label="Nazad">
+      <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M14 4l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
     </button>
-  </div>
+    <div class="ttl">
+      <h2 id="title">Krov</h2>
+      <button type="button" class="sub" id="where"><span id="whereTxt"></span>
+        <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
+    </div>
+    <span class="stepno" id="stepno">2/4</span>
+  </header>
+  <div class="prog"><i id="progBar"></i></div>
 
-  <div class="b-hud" id="hud">
-    <div><b id="hKwp">–</b><span>snaga</span></div>
-    <div><b id="hPan">–</b><span>panela</span></div>
-    <div><b id="hProiz">–</b><span>kWh godišnje</span></div>
-    <div><b id="hUst">–</b><span>ušteda godišnje</span></div>
-  </div>
-  <p class="b-hint">Prevucite za okretanje · točkić za zum</p>
+  <main class="split">
+    <div class="mapwrap" id="mapwrap">
+      <div id="map"></div>
+      <p class="maphint" id="maphint"></p>
+    </div>
 
-  <aside class="b-panel" id="panel">
-    <div class="b-scroll" id="bScroll">
-      <form id="f" method="POST" enctype="multipart/form-data" target="slanje" novalidate>
+    <form class="sheet" id="f" method="POST" enctype="multipart/form-data" target="slanje" novalidate>
+      <div class="scroll" id="scroll">
 
-        <!-- KORAK 1 -->
-        <section class="step" data-k="1">
-          <p class="stepno">Korak 1 od 4</p>
-          <h2>Gdje je vaša kuća?</h2>
-          <p class="sub">Pronađite kuću i kliknite <b>tačno na krov</b>. Pin možete i povući.</p>
-          <div class="search">
-            <input type="text" id="trazi" placeholder="Adresa ili mjesto" autocomplete="off" aria-label="Pretraga adrese">
-            <button type="button" class="btn dark sm" id="traziBtn">Traži</button>
+        <!-- KROV -->
+        <section class="step" data-s="1">
+          <div class="head">
+            <div><p class="label">Krov</p><p class="big" id="roofArea">– m²</p></div>
+            <div class="right"><p class="label">Stane panela</p><p class="mid" id="roofCap">–</p></div>
           </div>
-          <ul class="results" id="rez"></ul>
-          <div class="mapwrap">
-            <div id="map"></div>
-            <button type="button" class="gps" id="gps" title="Moja lokacija" aria-label="Moja lokacija">
-              <svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="10" cy="10" r="4" fill="currentColor"/><circle cx="10" cy="10" r="7.5" fill="none" stroke="currentColor" stroke-width="1.8"/><path d="M10 0v3M10 17v3M0 10h3M17 10h3" stroke="currentColor" stroke-width="1.8"/></svg>
-            </button>
+          <p class="note" id="roofNote">Povucite bijele krugove na uglove svog krova. Ako nije označena vaša kuća, dodirnite je na snimku.</p>
+
+          <div class="seg" role="radiogroup" aria-label="Tip krova">
+            <label><input type="radio" name="Tip krova" value="kosi" checked><span>Kosi krov</span></label>
+            <label><input type="radio" name="Tip krova" value="ravni"><span>Ravni krov</span></label>
           </div>
-          <p class="hint" id="koord">Pin još nije postavljen.</p>
-          <label for="adresa">Adresa kuće</label>
-          <input type="text" id="adresa" name="Adresa" placeholder="Popuni se sama kad postavite pin">
+
+          <ul class="rows">
+            <li><span>Krov gleda prema</span><b id="roofDir">–</b></li>
+            <li id="swapRow"><span>Sljeme krova</span><button type="button" class="link sm" id="swap">Zamijeni smjer</button></li>
+            <li><span>Površina krova</span><b id="roofSurf">–</b></li>
+          </ul>
+
+          <div class="yard" id="yardBox">
+            <button type="button" class="btn ghost full" id="yardAdd">+ Dodaj dvorište <small>nije obavezno</small></button>
+            <ul class="rows" id="yardRows" hidden>
+              <li><span><i class="dot g"></i>Dvorište</span><b id="yardArea">–</b></li>
+              <li><span>Stane panela na tlu</span><b id="yardCap">–</b></li>
+              <li><span></span><button type="button" class="link sm danger" id="yardDel">Ukloni dvorište</button></li>
+            </ul>
+          </div>
         </section>
 
-        <!-- KORAK 2 -->
-        <section class="step" data-k="2" hidden>
-          <p class="stepno">Korak 2 od 4</p>
-          <h2>Potrošnja i krov</h2>
-          <p class="sub">Upišite jedno od dvoje. Paneli se slažu na krov dok kucate.</p>
-          <div class="two">
-            <div><label for="kwh">Mjesečno kWh</label><div class="unit"><input type="number" inputmode="decimal" min="0" id="kwh" name="Mjesečna potrošnja (kWh)" placeholder="450"><span>kWh</span></div></div>
-            <div><label for="iznos">ili račun u KM</label><div class="unit"><input type="number" inputmode="decimal" min="0" id="iznos" name="Mjesečni račun (KM)" placeholder="95"><span>KM</span></div></div>
-          </div>
-          <p class="hint">Na računu potražite „utrošak“. Ako imate višu i nižu tarifu, saberite ih. Najbolje je unijeti prosjek nekoliko mjeseci.</p>
+        <!-- RAČUN -->
+        <section class="step" data-s="2" hidden>
+          <p class="label">Račun za struju</p>
+          <h3 class="h">Priložite zadnji račun</h3>
+          <p class="note">Iz PDF računa automatski čitamo potrošnju za zadnjih 12 mjeseci i cijenu koju plaćate.</p>
 
-          <label>Račun za struju</label>
-          <div class="drop" id="drop">
-            <input type="file" id="racun" name="attachment" accept="image/*,application/pdf" aria-label="Priložite račun">
-            <div class="drop-in" id="dropTxt">
-              <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><path d="M13 17V4M8 9l5-5 5 5M4 17v4h18v-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
-              <span><b>Uslikajte ili priložite račun</b><br><small>Slika ili PDF, do <span data-maxmb></span> MB</small></span>
+          <label class="drop" id="drop">
+            <input type="file" id="racun" name="attachment" accept="application/pdf,image/*">
+            <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 15V3M6.5 7.5L11 3l4.5 4.5M3 15v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span id="dropTxt"><b>Odaberi PDF računa</b><small>ili sliku računa</small></span>
+          </label>
+
+          <div class="reading" id="reading" hidden><span class="spin"></span><span id="readTxt">Čitam račun…</span></div>
+
+          <div id="billOut" hidden>
+            <div class="head">
+              <div><p class="label">Prosječno mjesečno</p><p class="big" id="avg">–</p></div>
+              <div class="right"><p class="label">Godišnje</p><p class="mid" id="year">–</p></div>
             </div>
-            <img id="prev" alt="" hidden>
+            <div class="bars" id="billBars"></div>
+            <ul class="rows">
+              <li><span>Cijena struje sa računa</span><b id="price">–</b></li>
+              <li><span>Račun</span><b id="billSrc">–</b></li>
+            </ul>
+            <p class="note warn" id="billNote" hidden></p>
           </div>
 
-          <fieldset class="seg roofs">
-            <legend>Kakav je krov?</legend>
-            <label><input type="radio" name="Tip krova" value="kosi-crijep" checked><span><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26L24 6l20 20" fill="none" stroke="#b5523b" stroke-width="5" stroke-linejoin="round"/><path d="M10 26v-4M17 26v-9M24 26V13M31 26v-9M38 26v-4" stroke="#b5523b" stroke-width="2"/></svg>Kosi, crijep</span></label>
-            <label><input type="radio" name="Tip krova" value="kosi-lim"><span><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M4 26L24 6l20 20" fill="none" stroke="#3c4148" stroke-width="5" stroke-linejoin="round"/><path d="M12 23l6-6M20 23l9-9M30 23l5-5" stroke="#8a929b" stroke-width="2"/></svg>Kosi, lim</span></label>
-            <label><input type="radio" name="Tip krova" value="ravni"><span><svg viewBox="0 0 48 30" aria-hidden="true"><path d="M6 14h36v12H6z" fill="none" stroke="#0f1c2b" stroke-width="3"/><path d="M12 14l6-7h8l-6 7M26 14l6-7h8l-6 7" fill="#16365f"/></svg>Ravni</span></label>
-          </fieldset>
-
-          <fieldset class="seg orient">
-            <legend>Na koju stranu svijeta gleda veći dio krova?</legend>
-            <label><input type="radio" name="Orijentacija krova" value="jug" checked><span>Jug</span></label>
-            <label><input type="radio" name="Orijentacija krova" value="jugoistok-jugozapad"><span>Jugoistok / jugozapad</span></label>
-            <label><input type="radio" name="Orijentacija krova" value="istok-zapad"><span>Istok / zapad</span></label>
-            <label><input type="radio" name="Orijentacija krova" value="sjever"><span>Sjever</span></label>
-            <label><input type="radio" name="Orijentacija krova" value="ne-znam"><span>Ne znam</span></label>
-          </fieldset>
-          <p class="hint">Na 3D prikazu žuta linija je putanja sunca, a slovo J na kompasu je jug.</p>
-
-          <fieldset class="seg phase">
-            <legend>Priključak na struju</legend>
-            <label><input type="radio" name="Priključak" value="ne-znam" checked><span>Ne znam</span></label>
-            <label><input type="radio" name="Priključak" value="monofazni"><span>Monofazni</span></label>
-            <label><input type="radio" name="Priključak" value="trofazni"><span>Trofazni</span></label>
-          </fieldset>
+          <button type="button" class="link sm" id="manualBtn">Nemam PDF, upisaću potrošnju</button>
+          <div id="manual" hidden>
+            <div class="two">
+              <label class="fld"><span>Prosječno mjesečno</span><span class="unit"><input type="number" inputmode="decimal" id="mAvg" min="0" placeholder="450"><i>kWh</i></span></label>
+              <label class="fld"><span>Cijena struje</span><span class="unit"><input type="number" inputmode="decimal" id="mPrice" min="0" step="0.01" placeholder="0,20"><i>KM/kWh</i></span></label>
+            </div>
+            <p class="note">Potrošnju u kWh piše na računu kao „utrošeno“. Ako imate višu i nižu tarifu, saberite ih.</p>
+          </div>
         </section>
 
-        <!-- KORAK 3 -->
-        <section class="step" data-k="3" hidden>
-          <p class="stepno">Korak 3 od 4</p>
-          <h2>Kome šaljemo predračun?</h2>
-          <p class="sub">Vaše ime se pojavi na poštanskom sandučetu. Podaci se šalju tek kad prihvatite predračun.</p>
-          <label for="ime">Ime i prezime</label><input type="text" id="ime" name="Ime i prezime" autocomplete="name">
-          <label for="telefon">Telefon</label><input type="tel" id="telefon" name="Telefon" autocomplete="tel" placeholder="06x xxx xxx">
-          <label for="email">Email</label><input type="email" id="email" name="email" autocomplete="email">
-          <label for="napomena">Napomena <small>(nije obavezno)</small></label>
-          <textarea id="napomena" name="Napomena" placeholder="Npr. krov je star 5 godina, najbolje me zvati poslije 16 h…"></textarea>
+        <!-- ELEKTRANA -->
+        <section class="step" data-s="3" hidden>
+          <div class="seg" id="modeSeg" role="radiogroup" aria-label="Veličina elektrane">
+            <label><input type="radio" name="mode" form="nijedna" value="pokri" checked><span>Pokrij potrošnju</span></label>
+            <label><input type="radio" name="mode" form="nijedna" value="max"><span>Sav prostor</span></label>
+          </div>
+          <div class="head">
+            <div><p class="label">Snaga elektrane</p><p class="big" id="kwp">–</p></div>
+            <div class="right"><p class="label" id="covLbl">Pokriva potrošnje</p><p class="mid ok" id="cov">–</p></div>
+          </div>
+          <p class="note" id="sysNote"></p>
+
+          <ul class="rows">
+            <li><span>Paneli</span><b id="rPan">–</b></li>
+            <li><span>Inverter</span><b id="rInv">–</b></li>
+            <li><span>Proizvodnja godišnje</span><b id="rProd">–</b></li>
+            <li><span>Vaša potrošnja godišnje</span><b id="rCons">–</b></li>
+            <li><span>Ušteda na računu godišnje</span><b id="rSave">–</b></li>
+            <li id="rSellRow"><span>Zarada od prodaje viška</span><b id="rSell">–</b></li>
+          </ul>
+
+          <div class="total">
+            <div><p class="label">Investicija sa PDV-om</p><p class="big" id="rCost">–</p></div>
+            <div class="right"><p class="label">Povrat ulaganja</p><p class="mid" id="rPay">–</p></div>
+          </div>
+
+          <p class="label sp">Proizvodnja i potrošnja po mjesecima</p>
+          <div class="bars two-c" id="moBars"></div>
+          <p class="legend"><i class="k c"></i>potrošnja <i class="k p"></i>proizvodnja</p>
+
+          <details class="items"><summary>Šta ulazi u cijenu</summary><div id="items"></div></details>
+          <p class="note">Procjena na osnovu vašeg računa, površine krova i prosječnog sunca za vašu lokaciju. Tačnu ponudu dobijate nakon izlaska na teren.</p>
+
+          <p class="label sp">Pošaljite upit za ponudu</p>
+          <label class="fld"><span>Ime i prezime</span><input type="text" id="ime" name="Ime i prezime" autocomplete="name"></label>
+          <label class="fld"><span>Telefon</span><input type="tel" id="tel" name="Telefon" autocomplete="tel" placeholder="06x xxx xxx"></label>
+          <label class="fld"><span>Email</span><input type="email" id="email" name="email" autocomplete="email"></label>
+          <label class="fld"><span>Napomena <small>nije obavezno</small></span><textarea id="nap" name="Napomena" rows="3"></textarea></label>
         </section>
 
-        <!-- KORAK 4 -->
-        <section class="step" data-k="4" hidden>
-          <p class="stepno">Korak 4 od 4</p>
-          <h2>Vaša elektrana</h2>
-          <div class="vars" id="vars"></div>
-
-          <p class="lbl">Dodatna oprema</p>
-          <div class="extras" id="extras"></div>
-
-          <div class="total" id="total"></div>
-          <div class="warn" id="upoz"></div>
-
-          <details class="prdet">
-            <summary>Detaljan predračun</summary>
-            <div id="pr"></div>
-          </details>
-
-          <label class="check"><input type="checkbox" id="saglasan" name="Saglasnost" value="Da"><span>Prihvatam ovaj informativni predračun i želim da me kontaktirate radi izlaska na teren i konačne ponude.</span></label>
-          <p class="err" id="e4"></p>
-          <div class="decide">
-            <button type="button" class="btn ok big" id="prihvati">Prihvati predračun</button>
-            <button type="button" class="btn no" id="odbij">Odbij</button>
-            <button type="button" class="btn link" id="print">Sačuvaj kao PDF</button>
+        <!-- POSLANO -->
+        <section class="step" data-s="4" hidden>
+          <div class="sent">
+            <div class="badge"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M7 15.5l5.5 5.5L23 9.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
+            <h3 class="h">Upit je poslan</h3>
+            <p class="note">Javićemo vam se na telefon ili email da dogovorimo izlazak na teren. Potvrdu ste dobili i na email.</p>
           </div>
         </section>
 
         <!-- skrivena polja za email -->
-        <input type="hidden" name="Predračun broj" id="h_broj">
-        <input type="hidden" name="Izabrana varijanta" id="h_var">
-        <input type="hidden" name="Snaga sistema (kWp)" id="h_kwp">
-        <input type="hidden" name="Broj panela" id="h_pan">
-        <input type="hidden" name="Inverter" id="h_inv">
-        <input type="hidden" name="Dodatna oprema" id="h_dod">
-        <input type="hidden" name="Ukupno sa PDV (KM)" id="h_uk">
-        <input type="hidden" name="Stavke predračuna" id="h_stavke">
-        <input type="hidden" name="Godišnja potrošnja (procjena, kWh)" id="h_god">
-        <input type="hidden" name="Godišnja proizvodnja (procjena, kWh)" id="h_proiz">
-        <input type="hidden" name="Lokacija na mapi" id="h_map">
-        <input type="hidden" name="Koordinate" id="h_koord">
-        <input type="hidden" name="_subject" id="h_subj">
-        <input type="hidden" name="_template" value="table">
-        <input type="hidden" name="_captcha" value="false">
-        <input type="hidden" name="_next" id="h_next">
-        <input type="hidden" name="_autoresponse" id="h_auto">
-        <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-      </form>
-
-      <section class="state" id="hvala" hidden>
-        <div class="badge ok"><svg width="34" height="34" viewBox="0 0 34 34" aria-hidden="true"><path d="M8 17.5l6 6 12-13" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"/></svg></div>
-        <h2>Predračun je prihvaćen</h2>
-        <p>Hvala<span id="hvalaIme"></span>. Podaci su poslani i javit ćemo vam se na telefon ili email da dogovorimo izlazak na teren.</p>
-        <p class="hint">Potvrdu ste dobili i na svoj email.</p>
-        <button type="button" class="btn dark" data-close>Zatvori</button>
-      </section>
-
-      <section class="state" id="odbijeno" hidden>
-        <div class="badge"><svg width="30" height="30" viewBox="0 0 30 30" aria-hidden="true"><path d="M8 8l14 14M22 8L8 22" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg></div>
-        <h2>U redu, predračun nije prihvaćen</h2>
-        <p>Ništa nije poslano. Možete izabrati manju elektranu, promijeniti potrošnju ili nas nazvati.</p>
-        <div class="decide">
-          <button type="button" class="btn sun" id="izmijeni">Promijeni elektranu</button>
-          <a class="btn ghost" data-tel href="#"></a>
+        <div hidden>
+          <input name="Adresa" id="h_adr"><input name="Lokacija na mapi" id="h_map"><input name="Uglovi krova" id="h_roof">
+          <input name="Uglovi dvorišta" id="h_yard"><input name="Površine" id="h_area"><input name="Potrošnja" id="h_cons">
+          <input name="Elektrana" id="h_sys"><input name="Proizvodnja i ušteda" id="h_eco"><input name="Investicija" id="h_cost">
+          <input name="Stavke" id="h_items"><input name="_subject" id="h_subj"><input name="_template" value="table">
+          <input name="_captcha" value="false"><input name="_next" id="h_next"><input name="_autoresponse" id="h_auto">
         </div>
-      </section>
-    </div>
-
-    <div class="b-foot" id="bFoot">
-      <p class="err" id="eStep"></p>
-      <div class="b-nav">
-        <button type="button" class="btn ghost" id="bBack">Nazad</button>
-        <button type="button" class="btn sun" id="bNext">Dalje</button>
+        <input type="text" name="_honey" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
       </div>
-    </div>
-  </aside>
 
-  <div class="sending" id="salje" hidden><span class="spin"></span>Šaljem predračun…</div>
+      <div class="foot" id="foot">
+        <p class="err" id="err"></p>
+        <button type="button" class="btn full" id="next">Dalje</button>
+      </div>
+    </form>
+  </main>
 </div>
 
+<div class="sending" id="salje" hidden><span class="spin"></span>Šaljem upit…</div>
 <iframe name="slanje" id="slanje" title="Slanje" hidden></iframe>
-<div id="printArea" aria-hidden="true"></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
 <script type="module" src="js/app.js"></script>
