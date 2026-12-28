@@ -1,11 +1,11 @@
 /* Tehnički crtež kao kod arhitekte: tlocrt krova s panelima, presjek A–A,
    kote u metrima, sjever, razmjernik i sastavnica. Jedinice crteža su milimetri
    na papiru A4 (210 mm širine), pa je mjerilo tačno kad se odštampa na A4. */
-import { PANEL, strana } from './geo.js';
+import { strana } from './geo.js';
 
-const SK = [50, 100, 200, 250, 500, 1000, 2000];
+const SK = [50, 75, 100, 150, 200, 250, 500, 1000, 2000];
 const FS = 2.5;                                   // visina slova kota (mm)
-const m2 = v => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+const m2 = v => (Math.round(v * 100 + 1e-7) / 100).toFixed(2).replace('.', ',');
 const f = v => (Math.round(v * 100) / 100).toString();
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const hyp = (x, y) => Math.hypot(x, y);
@@ -59,29 +59,38 @@ export function crtez(d) {
   let u = d.rk.u, v = { x: -u.y, y: u.x };
   if (v.y < 0) { u = { x: -u.x, y: -u.y }; v = { x: -v.x, y: -v.y }; }
   const T = p => ({ X: p.x * u.x + p.y * u.y, Y: p.x * v.x + p.y * v.y });
-  const roof = d.roof.map(T), yard = d.yard ? d.yard.map(T) : null;
-  const kosi = d.tip === 'kosi', nagib = d.rk.nagib, tg = Math.tan(nagib * Math.PI / 180);
+  const roof = d.roof.map(T), PANEL = d.panel;
+  const nagib = d.rk.nagib, tg = Math.tan(nagib * Math.PI / 180);
   const pan = d.paneli.map(p => ({ ...p, P: p.C.map(T) }));
   pan.forEach(p => { p.cx = p.P.reduce((s, q) => s + q.X, 0) / 4; p.cy = p.P.reduce((s, q) => s + q.Y, 0) / 4; });
-  pan.sort((a, b) => ((a.li < 0 ? 99 : a.li) - (b.li < 0 ? 99 : b.li)) || (a.r - b.r) || (Math.abs(a.cx - b.cx) > .1 ? a.cx - b.cx : b.cy - a.cy));
+  pan.sort((a, b) => (a.li - b.li) || (a.r - b.r) || (Math.abs(a.cx - b.cx) > .1 ? a.cx - b.cx : b.cy - a.cy));
   const bb = P => ({ x0: Math.min(...P.map(p => p.X)), x1: Math.max(...P.map(p => p.X)), y0: Math.min(...P.map(p => p.Y)), y1: Math.max(...P.map(p => p.Y)) });
-  const rb = bb(roof), sve = bb(yard ? roof.concat(yard) : roof), ym = (rb.y0 + rb.y1) / 2;
+  const rb = bb(roof), sve = rb, ym = (rb.y0 + rb.y1) / 2;
   const lice = li => { const P = pan.filter(p => p.li === li).flatMap(p => p.P); return P.length ? bb(P) : null; };
   // koje je lice krova dole (jug) a koje gore
   const dole = [], gore = [];
   d.rk.lica.forEach((l, li) => { const nY = l.n.x * v.x + l.n.y * v.y; (nY <= 0 ? dole : gore).push(li); });
-  const fD = kosi ? lice(dole[0]) : lice(0), fG = kosi && gore.length ? lice(gore[0]) : null;
+  const fD = dole.length ? lice(dole[0]) : null, fG = gore.length ? lice(gore[0]) : null;
 
   /* ---------- mjerilo ---------- */
   const SIR = 210, L0 = 10, R0 = 200;                       // okvir
   const W = sve.x1 - sve.x0, H = sve.y1 - sve.y0;
-  const yardDole = yard && bb(yard).y1 < rb.y0 + .5;
-  const prostorX = 150, prostorY = 112;
+  const prostorX = 150, prostorY = 68;           // sve zajedno staje na jedan A4 bez umanjivanja
   const mj = SK.find(s => W * 1000 / s <= prostorX && H * 1000 / s <= prostorY) || SK[SK.length - 1];
   const k = 1000 / mj;
 
+  /* ---------- memorandum firme ---------- */
+  let y = L0;
+  if (d.firma) {
+    const F = d.firma;
+    if (F.logo) o.push(`<image href="${F.logo}" x="${L0 + 4}" y="${L0 + 2.5}" width="16" height="16"/>`);
+    tx(L0 + 24, L0 + 9.2, F.naziv, { fs: 4.2, a: 'start', w: 700 });
+    tx(L0 + 24, L0 + 14.4, [F.adresa, F.email].filter(Boolean).join('  ·  '), { fs: 2.6, a: 'start', c: 'mu' });
+    if (d.broj) tx(R0 - 4, L0 + 9.2, `Ponuda ${d.broj}`, { fs: 2.8, a: 'end' });
+    y += 21; ln({ x: L0, y }, { x: R0, y }, 't');
+  }
   /* ---------- zaglavlje ---------- */
-  let y = L0 + 9;
+  y += 9;
   tx(L0 + 4, y, 'TLOCRT KROVA – RASPORED PANELA', { fs: 4, a: 'start', w: 700 });
   tx(R0 - 4, y, `M 1:${mj}`, { fs: 3.2, a: 'end' });
   y += 4;
@@ -96,17 +105,11 @@ export function crtez(d) {
   // presjek poligona vodoravnom linijom Y
   const naY = (P, Y) => { const xs = []; P.forEach((a, i) => { const b = P[(i + 1) % P.length]; if ((a.Y - Y) * (b.Y - Y) <= 0 && a.Y !== b.Y) xs.push(a.X + (b.X - a.X) * (Y - a.Y) / (b.Y - a.Y)); }); return xs.length ? [Math.min(...xs), Math.max(...xs)] : null; };
 
-  // dvorište
-  if (yard) {
-    pl(yard.map(S), 'd');
-    const c = bb(yard);
-    tx(px((c.x0 + c.x1) / 2), py(c.y1) + 4.2, 'DVORIŠTE', { fs: 2.6, c: 'hl', w: 600 });
-  }
   // krov
   pl(roof.map(S), 'o');
-  if (kosi) {
+  {
     const r = naY(roof, ym);
-    if (r) { ln(S({ X: r[0], Y: ym }), S({ X: r[1], Y: ym }), 'o2'); tx(px(r[1]) - 1.5, py(ym) - 1.2, 'sljeme', { fs: 2.2, a: 'end', c: 'hl' }); }
+    if (r) { ln(S({ X: r[0], Y: ym }), S({ X: r[1], Y: ym }), 'o2'); tx(px(r[1]) + 1.5, py(ym) + .8, 'sljeme', { fs: 2.2, a: 'start' }); }
   }
   // paneli
   pan.forEach((p, i) => {
@@ -122,35 +125,26 @@ export function crtez(d) {
     pl([b, { x: b.x - ux * 2.2 - uy * .9, y: b.y - uy * 2.2 + ux * .9 }, { x: b.x - ux * 2.2 + uy * .9, y: b.y - uy * 2.2 - ux * .9 }], 'af');
     tx(a.x + 2.6, (a.y + b.y) / 2 + 1, lab, { fs: 2.4, a: 'start', c: 'hl' });
   };
-  if (kosi) {
+  {
     // strelicu stavi u slobodan dio krova (lijevo ili desno od panela), ako ga ima
     const gdje = fp => {
       if (!fp) return rb.x0 + Math.min(1.2, (rb.x1 - rb.x0) * .15);
       const lg = fp.x0 - rb.x0, dg = rb.x1 - fp.x1;
       if (Math.max(lg, dg) * k >= 7) return lg >= dg ? rb.x0 + lg / 2 - .25 : fp.x1 + dg / 2 - .25;
-      return rb.x0 + Math.min(.9, (rb.x1 - rb.x0) * .1);
+      return rb.x1 + 13 / k;                              // nema mjesta na krovu: desno od njega
     };
     const d1 = Math.min(1.6, (ym - rb.y0) * .6);
     const XD = gdje(fD), XG = gdje(fG);
     strelica(S({ X: XG, Y: ym + .25 }), S({ X: XG, Y: ym + .25 + d1 }), `${nagib}°`);
     strelica(S({ X: XD, Y: ym - .25 }), S({ X: XD, Y: ym - .25 - d1 }), `${nagib}°`);
-  } else {
-    tx(px((rb.x0 + rb.x1) / 2), py(rb.y1) - 1.6, `RAVNI KROV · paneli na ${nagib}°`, { fs: 2.4, c: 'hl' });
   }
 
   // linija presjeka A–A
-  let osaPresjeka = 'Y', smjer = 1;
-  if (!kosi) { const n = d.rk.lica[0].n, nt = { X: n.x * u.x + n.y * u.y, Y: n.x * v.x + n.y * v.y }; if (Math.abs(nt.X) > Math.abs(nt.Y)) { osaPresjeka = 'X'; smjer = Math.sign(nt.X); } else smjer = Math.sign(nt.Y); }
-  if (osaPresjeka === 'Y') {
-    const X = fD ? (fD.x0 + fD.x1) / 2 : (rb.x0 + rb.x1) / 2;
+  {
+    const X = fD ? fD.x0 + (fD.x1 - fD.x0) * .3 : (rb.x0 + rb.x1) / 2;
     const a = { x: px(X), y: py(rb.y1) - 3 }, b = { x: px(X), y: py(rb.y0) + 3 };
     ln(a, b, 'h');
     [a, b].forEach(p => { pl([{ x: p.x, y: p.y }, { x: p.x - 3.2, y: p.y }], 'o', false); pl([{ x: p.x - 3.2, y: p.y }, { x: p.x - 2, y: p.y - .8 }, { x: p.x - 2, y: p.y + .8 }], 'af'); tx(p.x - 4.4, p.y + 1.1, 'A', { fs: 3, w: 700, a: 'end' }); });
-  } else {
-    const Y = fD ? (fD.y0 + fD.y1) / 2 : ym;
-    const a = { x: px(rb.x0) - 3, y: py(Y) }, b = { x: px(rb.x1) + 3, y: py(Y) };
-    ln(a, b, 'h');
-    [a, b].forEach(p => { pl([p, { x: p.x, y: p.y - 3.2 }], 'o', false); pl([{ x: p.x, y: p.y - 3.2 }, { x: p.x - .8, y: p.y - 2 }, { x: p.x + .8, y: p.y - 2 }], 'af'); tx(p.x, p.y - 4.4, 'A', { fs: 3, w: 700 }); });
   }
 
   // kote tlocrta
@@ -160,26 +154,13 @@ export function crtez(d) {
     kota(xs.map(X => ({ x: px(X), y: Yref })), { x: 0, y: smjerY * 7 }, k);
   };
   lanacX(fD, dno, 1);
-  if (!yardDole) kota([{ x: px(rb.x0), y: dno }, { x: px(rb.x1), y: dno }], { x: 0, y: 14.5 }, k);
+  kota([{ x: px(rb.x0), y: dno }, { x: px(rb.x1), y: dno }], { x: 0, y: 14.5 }, k);
   if (fG) lanacX(fG, vrh, -1);
-  const ys = uzLiniju([rb.y0, rb.y1, ...(kosi ? [ym] : []), ...(fD ? [fD.y0, fD.y1] : []), ...(fG ? [fG.y0, fG.y1] : [])]);
+  const ys = uzLiniju([rb.y0, rb.y1, ...(fD && fG ? [] : [ym]), ...(fD ? [fD.y0, fD.y1] : []), ...(fG ? [fG.y0, fG.y1] : [])]);
   kota(ys.map(Y => ({ x: lijevo, y: py(Y) })), { x: -7, y: 0 }, k, { k: true });
   kota([{ x: lijevo, y: dno }, { x: lijevo, y: vrh }], { x: -14.5, y: 0 }, k);
-  if (yard) {
-    const c = yard.reduce((s, p) => ({ X: s.X + p.X / 4, Y: s.Y + p.Y / 4 }), { X: 0, Y: 0 });
-    const ivice = yard.map((a, i) => [a, yard[(i + 1) % 4]]);
-    // dvije susjedne ivice: donja i desna
-    const sr = e => ({ X: (e[0].X + e[1].X) / 2, Y: (e[0].Y + e[1].Y) / 2 });
-    const i1 = ivice.reduce((b, e, i) => sr(e).Y < sr(ivice[b]).Y ? i : b, 0), i2 = (i1 + 1) % 4;
-    [ivice[i1], ivice[i2]].forEach(e => {
-      const a = S(e[0]), b = S(e[1]), m = { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }, cs = S(c);
-      let nx = -(b.y - a.y), ny = b.x - a.x; const nl = hyp(nx, ny) || 1; nx /= nl; ny /= nl;
-      if ((m.x - cs.x) * nx + (m.y - cs.y) * ny < 0) { nx = -nx; ny = -ny; }
-      kota([a, b], { x: nx * 6, y: ny * 6 }, k);
-    });
-  }
 
-  y = oy + H * k + (yardDole ? 13 : 21);
+  y = oy + H * k + 21;
   // razmjernik
   const duz = [1, 2, 5, 10, 20, 50, 100].find(m => m * k >= 25) || 100, dio = duz / 5;
   for (let i = 0; i < 5; i++) o.push(`<rect class="${i % 2 ? 'o' : 'sb'}" x="${f(L0 + 6 + i * dio * k)}" y="${f(y)}" width="${f(dio * k)}" height="1.4"/>`);
@@ -201,10 +182,9 @@ export function crtez(d) {
   y += 8;
   tx(L0 + 4, y, 'PRESJEK A–A', { fs: 4, a: 'start', w: 700 });
   // raspon presjeka
-  let s0, s1;
-  if (osaPresjeka === 'Y') { s0 = rb.y0; s1 = rb.y1; } else { s0 = rb.x0; s1 = rb.x1; }
-  const sm = (s0 + s1) / 2, Hs = kosi ? (sm - s0) * tg : .3;
-  const mj2 = SK.find(s => (s1 - s0) * 1000 / s <= 150 && (Hs + 1.6) * 1000 / s <= 62) || SK[SK.length - 1];
+  const s0 = rb.y0, s1 = rb.y1;
+  const sm = (s0 + s1) / 2, Hs = (sm - s0) * tg;
+  const mj2 = SK.find(s => (s1 - s0) * 1000 / s <= 150 && (Hs + 1.32) * 1000 / s <= 29) || SK[SK.length - 1];
   const k2 = 1000 / mj2;
   tx(R0 - 4, y, `M 1:${mj2}`, { fs: 3.2, a: 'end' });
   const sox = L0 + (190 - (s1 - s0) * k2) / 2, baza = y + 10 + Hs * k2 + 12;
@@ -218,7 +198,7 @@ export function crtez(d) {
   // paneli po redovima: [od, do] duž ose presjeka
   const redovi = li => {
     const g = new Map();
-    pan.filter(p => p.li === li).forEach(p => { const vals = p.P.map(q => osaPresjeka === 'Y' ? q.Y : q.X); const key = p.r; const r = g.get(key) || [Infinity, -Infinity]; g.set(key, [Math.min(r[0], ...vals), Math.max(r[1], ...vals)]); });
+    pan.filter(p => p.li === li).forEach(p => { const vals = p.P.map(q => q.Y); const key = p.r; const r = g.get(key) || [Infinity, -Infinity]; g.set(key, [Math.min(r[0], ...vals), Math.max(r[1], ...vals)]); });
     return [...g.values()].sort((a, b) => a[0] - b[0]);
   };
   const panelNaKosini = (A, B) => {
@@ -235,7 +215,7 @@ export function crtez(d) {
     tx(P.x + (r + 3.2) * Math.cos(am), P.y - (r + 3.2) * Math.sin(am) + 1, lab, { fs: 2.5 });
   };
 
-  if (kosi) {
+  {
     const E0 = { x: sx(s0), y: sy(0) }, Rg = { x: sx(sm), y: sy(Hs) }, E1 = { x: sx(s1), y: sy(0) };
     pl([E0, Rg, E1], 'o', false);
     const dr = .2 * k2 / Math.cos(nagib * Math.PI / 180);                  // debljina krovne konstrukcije
@@ -250,34 +230,13 @@ export function crtez(d) {
     const kD = uzLiniju(tackeD).map(s => ({ x: sx(s), y: sy(hD(s)) }));
     const kG = uzLiniju(tackeG).map(s => ({ x: sx(s), y: sy(hG(s)) }));
     const c = Math.cos(nagib * Math.PI / 180), sn = Math.sin(nagib * Math.PI / 180);
-    kota(kD, { x: -sn * 8, y: -c * 8 }, k2);
-    kota(kG, { x: sn * 8, y: -c * 8 }, k2);
+    kota(kD, { x: -sn * 8, y: -c * 8 }, k2, { p: true });
+    kota(kG, { x: sn * 8, y: -c * 8 }, k2, { k: true });
     // horizontalne kote i visina
     kota([s0, sm, s1].map(s => ({ x: sx(s), y: sy(-ploca - zid) })), { x: 0, y: 6 }, k2);
     kota([{ x: E1.x, y: E1.y }, { x: E1.x, y: Rg.y }], { x: 15, y: 0 }, k2);
     ln(Rg, { x: E1.x + 2, y: Rg.y }, 'k');
     ugao(E0, 0, nagib, `${nagib}°`); ugao(E1, 180, 180 - nagib, `${nagib}°`);
-  } else {
-    const h0 = .12, hp = PANEL.l * Math.sin(nagib * Math.PI / 180);
-    // atika
-    [s0, s1 - .25].forEach(s => o.push(`<rect class="sh" x="${f(sx(s))}" y="${f(sy(.35))}" width="${f(.25 * k2)}" height="${f(.35 * k2)}"/>`));
-    const tacke = [s0, s1];
-    redovi(0).forEach(([a, b]) => {
-      const nisko = smjer > 0 ? b : a, visoko = smjer > 0 ? a : b;
-      const A = { x: sx(nisko), y: sy(h0) }, B = { x: sx(visoko), y: sy(h0 + hp) };
-      const L = hyp(B.x - A.x, B.y - A.y), nx = -(B.y - A.y) / L * (smjer > 0 ? 1 : -1), ny = (B.x - A.x) / L * (smjer > 0 ? 1 : -1);
-      const t = .04 * k2;
-      pl([A, B, { x: B.x + nx * t, y: B.y + ny * t }, { x: A.x + nx * t, y: A.y + ny * t }], 'ps');
-      ln({ x: B.x, y: B.y }, { x: B.x, y: sy(0) }, 't'); ln({ x: A.x, y: A.y }, { x: A.x, y: sy(0) }, 't');
-      tacke.push(a, b);
-    });
-    kota(uzLiniju(tacke).map(s => ({ x: sx(s), y: sy(-ploca - zid) })), { x: 0, y: 6 }, k2);
-    const r0 = redovi(0)[0];
-    if (r0) {
-      const nisko = smjer > 0 ? r0[1] : r0[0], visoko = smjer > 0 ? r0[0] : r0[1];
-      kota([{ x: sx(visoko), y: sy(0) }, { x: sx(visoko), y: sy(h0 + hp) }], { x: smjer > 0 ? -6 : 6, y: 0 }, k2);
-      ugao({ x: sx(nisko), y: sy(h0) }, smjer > 0 ? 180 : 0, smjer > 0 ? 180 - nagib : nagib, `${nagib}°`, 7);
-    }
   }
   y = sy(-ploca - zid) + 15;
   ln({ x: L0, y }, { x: R0, y }, 't');
@@ -287,21 +246,21 @@ export function crtez(d) {
   let lx = L0 + 4;
   o.push(`<rect class="p" x="${f(lx)}" y="${f(y - 2.6)}" width="5" height="3.4"/>`); tx(lx + 7, y, `panel ${PANEL.wp} W, ${Math.round(PANEL.l * 1000)} × ${Math.round(PANEL.w * 1000)} mm (broj = redni broj)`, { fs: 2.4, a: 'start' });
   lx = L0 + 112; ln({ x: lx, y: y - 1 }, { x: lx + 7, y: y - 1 }, 'h'); tx(lx + 9, y, 'linija presjeka', { fs: 2.4, a: 'start' });
-  lx = L0 + 150; if (kosi) { ln({ x: lx, y: y - 1 }, { x: lx + 7, y: y - 1 }, 'o2'); tx(lx + 9, y, 'sljeme', { fs: 2.4, a: 'start' }); }
+  lx = L0 + 150; ln({ x: lx, y: y - 1 }, { x: lx + 7, y: y - 1 }, 'o2'); tx(lx + 9, y, 'sljeme', { fs: 2.4, a: 'start' });
   y += 5;
 
   /* ---------- sastavnica ---------- */
-  const red = 6.6, k1 = 24, k3 = 24, kv = (190 - k1 - k3) / 2;
+  const red = 5.6, k1 = 24, k3 = 24, kv = (190 - k1 - k3) / 2;
   const lica = d.rk.lica.map((l, li) => ({ l, li })).filter(x => pan.some(p => p.li === x.li));
-  const orij = [...lica.map(x => `${strana(x.l.az)} ${Math.round(x.l.az)}°`), ...(d.nTlo ? ['dvorište: jug 180°'] : [])].join(', ') || '–';
-  const polozeno = lica.some(x => x.l.lezece), danas = new Date();
+  const orij = lica.map(x => `${strana(x.l.az)} ${Math.round(x.l.az)}°`).join(', ') || '–';
+  const polozeno = lica.some(x => x.l.lezece), danas = d.datum || new Date();
   const pov = (() => { const P = roof; return Math.abs(P.reduce((s, p, i) => { const q = P[(i + 1) % P.length]; return s + p.X * q.Y - q.X * p.Y; }, 0)) / 2; })();
   const redovi2 = [
     [['Objekat', d.adresa || '–']],
     [['Sadržaj', 'Tlocrt krova i presjek A–A, raspored fotonaponskih panela']],
-    [['Elektrana', `${d.n} × ${PANEL.wp} W = ${m2(d.kwp)} kWp`], ['Inverter', `${d.inv.kw} kW, ${d.inv.faze === 1 ? 'monofazni' : 'trofazni'}`]],
-    [['Krov', `${kosi ? 'kosi' : 'ravni'}, ${Math.round(pov)} m² tlocrtno`], ['Nagib', kosi ? `${nagib}°` : `paneli ${nagib}°`]],
-    [['Paneli', `${d.n - d.nTlo} na krovu${d.nTlo ? `, ${d.nTlo} na tlu` : ''}${polozeno ? ' · položeno' : ' · uspravno'}`], ['Mjerilo', `1:${mj} / 1:${mj2} (A4)`]],
+    [['Elektrana', `${d.n} × ${PANEL.wp} W = ${m2(d.kwp)} kWp`], ['Inverter', d.inv]],
+    [['Krov', `${d.pokrov === 'lim' ? 'lim' : 'crijep'}, ${Math.round(pov)} m² tlocrtno`], ['Nagib', `${nagib}°`]],
+    [['Paneli', `${d.n} na krovu${polozeno ? ' · položeno' : ' · uspravno'}`], ['Mjerilo', `1:${mj} / 1:${mj2} (A4)`]],
     [['Orijentacija', orij], ['Datum', `${danas.getDate()}. ${danas.getMonth() + 1}. ${danas.getFullYear()}.`]],
     [['Napomena', 'Idejni prikaz. Mjere su sa satelitskog snimka i provjeravaju se na terenu.']]
   ];
@@ -311,11 +270,11 @@ export function crtez(d) {
     const yy = y0 + i * red;
     if (i) ln({ x: L0, y: yy }, { x: R0, y: yy }, 't');
     const pisi = (lab, val, x, wv) => {
-      tx(x + 1.6, yy + 4.4, lab, { fs: 2.2, a: 'start', c: 'mu' });
+      tx(x + 1.6, yy + 3.8, lab, { fs: 2.2, a: 'start', c: 'mu' });
       let fs = 2.7, s = String(val);
       while (sirina(s, fs) > wv - 3 && fs > 2.1) fs -= .1;
       while (sirina(s, fs) > wv - 3 && s.length > 4) s = s.slice(0, -2) + '…';
-      tx(x + (lab === r[0][0] ? k1 : k3) + 1.4, yy + 4.5, s, { fs, a: 'start', w: 500 });
+      tx(x + (lab === r[0][0] ? k1 : k3) + 1.4, yy + 3.9, s, { fs, a: 'start', w: 500 });
     };
     if (r.length === 1) { pisi(r[0][0], r[0][1], L0, 190 - k1); ln({ x: L0 + k1, y: yy }, { x: L0 + k1, y: yy + red }, 't'); }
     else {
@@ -335,7 +294,6 @@ export function crtez(d) {
     .ar{fill:none;stroke:#111;stroke-width:.25}
     .af{fill:#111;stroke:none}
     .h{fill:none;stroke:#111;stroke-width:.3;stroke-dasharray:4 1 .6 1}
-    .d{fill:none;stroke:#2e8540;stroke-width:.3;stroke-dasharray:2 1.2}
     .p{fill:#e4ebf6;stroke:#1d2a44;stroke-width:.2}
     .ps{fill:#1d2a44;stroke:#1d2a44;stroke-width:.15}
     .sh{fill:url(#srafura);stroke:#111;stroke-width:.3}

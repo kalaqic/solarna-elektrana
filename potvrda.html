@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<title>Potvrda ponude – TS Natural Energy</title>
+<link rel="icon" type="image/png" href="img/ikona.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<style>html,body{height:auto}body{overflow:auto;background:#fff}.pot{max-width:480px;margin:0 auto;padding:36px 24px 48px}.pot>img{display:block;margin-bottom:26px}.pot .btn{margin-top:22px}.pot h1{font-size:30px;line-height:1.15}.pot .sent{padding:0;text-align:left}.pot .badge{margin:0 0 16px}</style>
+</head>
+<body>
+<main class="pot">
+  <img src="img/logo.png" width="84" height="84" alt="TS Natural Energy">
+  <div id="sadrzaj"><div class="reading"><span class="spin"></span>Otvaram ponudu…</div></div>
+</main>
+<script type="module">
+import { API, FIRMA } from './js/config.js';
+const q = new URLSearchParams(location.search), D = document.getElementById('sadrzaj');
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const br = (v, d = 0) => { let [i, f] = (Math.abs(v) + 1e-9).toFixed(d).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f && +f ? ',' + f.replace(/0+$/, '') : ''); };
+const api = async a => { const r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a, p: q.get('p'), k: q.get('k') }) })).json(); if (!r.ok) { const e = new Error(r.greska); e.nas = true; throw e; } return r; };
+const nema = 'Nema veze sa serverom. Probajte ponovo za trenutak.';
+const hvala = o => { D.innerHTML = `<div class="sent"><div class="badge"><svg width="30" height="30" viewBox="0 0 30 30"><path d="M7 15.5l5.5 5.5L23 9.5" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"/></svg></div><h1>Ponuda je potvrđena</h1><p class="muted" style="margin-top:12px">Hvala, ${esc(o.ime)}. Kontaktiraćemo vas u najkraćem mogućem roku i dogovoriti izlazak na teren.</p><p class="muted">Ponuda ${esc(o.broj)}</p></div>`; };
+(async () => {
+  try {
+    const o = await api('potvrda'); if (o.potvrdjena) return hvala(o);
+    D.innerHTML = `<h1>Potvrdite ponudu</h1><p class="muted" style="margin:10px 0 0">Ponuda ${esc(o.broj)} za ${esc(o.ime)}</p>
+      <ul class="rows"><li><span>Adresa</span><b>${esc(o.adresa)}</b></li><li><span>Elektrana</span><b>${br(o.kwp, 2)} kWp, ${o.n} × ${o.wp} W</b></li><li><span>Okvirna investicija sa PDV-om</span><b>${br(o.uk)} KM</b></li></ul>
+      <p class="note">Potvrdom nam javljate da vam ponuda odgovara. Ne obavezuje vas na kupovinu: konačnu cijenu dogovaramo nakon izlaska na teren.</p>
+      <p class="err" id="err" style="margin-top:14px"></p><button class="btn full" id="da">Potvrđujem ponudu</button>`;
+    const b = document.getElementById('da');
+    b.onclick = async () => { b.disabled = true; b.textContent = 'Šaljem potvrdu…'; try { hvala(await api('potvrdi')); } catch (e) { document.getElementById('err').textContent = e.nas ? e.message : nema; b.disabled = false; b.textContent = 'Potvrđujem ponudu'; } };
+  } catch (e) { D.innerHTML = `<h1>Ponuda se ne može otvoriti</h1><p class="muted" style="margin-top:12px">${esc(e.nas ? e.message : nema)}</p><p class="muted">Pišite nam na <a class="mejl" href="mailto:${FIRMA.email}">${FIRMA.email}</a></p>`; }
+})();
+</script>
+</body>
+</html>

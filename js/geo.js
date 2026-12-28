@@ -1,7 +1,11 @@
 /* Geometrija: lokalne koordinate u metrima (x = istok, y = sjever),
    površine, orijentacija krova i raspored panela. */
 
-export const PANEL = { w: 1.134, l: 1.722, wp: 450 };
+/* dimenzije panela po snazi (m): 500 W i jači su veći format */
+export const dimenzije = wp => wp >= 500 ? { l: 2.30, w: 1.13 } : { l: 1.95, w: 1.13 };
+/* paneli idu na jug, istok i zapad (azimut 67,5°–292,5°); sve sjevernije se ne koristi */
+export const MAX_ODSTUPANJE = 112.5;
+export const NAGIB = 30;
 
 export function projekcija(lat0, lng0) {
   const kx = 111320 * Math.cos(lat0 * Math.PI / 180), ky = 110574;
@@ -74,7 +78,7 @@ export function strana(az) { return ['sjever', 'sjeveroistok', 'istok', 'jugoist
 
 /* raspored panela u jednoj površini (poligon u lokalnim metrima)
    u = smjer redova, n = smjer prema kojem paneli gledaju (nadole niz krov) */
-function mreza(P, u, n, dubina, razmak, margina, w = PANEL.w) {
+function mreza(P, u, n, dubina, razmak, margina, w) {
   const U = P.map(p => dot(p, u)), V = P.map(p => dot(p, n));
   const u0 = Math.min(...U), u1 = Math.max(...U), v0 = Math.min(...V), v1 = Math.max(...V);
   const g = .02, kol = Math.floor((u1 - u0 - 2 * margina + g) / (w + g));
@@ -95,40 +99,23 @@ function mreza(P, u, n, dubina, razmak, margina, w = PANEL.w) {
   return out;
 }
 
-const NAGIB = { kosi: 30, ravni: 15, tlo: 25 };
-export function rasporedKrov(Q, tip, zamijeni) {
-  // Q: 4 ugla u metrima
+/* Q: 4 ugla krova u metrima, panel: { l, w } */
+export function rasporedKrov(Q, zamijeni, panel) {
   const ivice = Q.map((p, i) => sub(Q[(i + 1) % 4], p));
   let iL = ivice.map(len).reduce((b, l, i, a) => l > a[b] ? i : b, 0);
   if (zamijeni) iL = (iL + 1) % 4;
   const u = norm(ivice[iL]), v = { x: -u.y, y: u.x };
-  const lica = [];
-  if (tip === 'kosi') {
-    const V = Q.map(p => dot(p, v)), vm = (Math.min(...V) + Math.max(...V)) / 2;
-    for (const s of [1, -1]) {
-      const n = { x: v.x * s, y: v.y * s };
-      const pol = odsijeci(Q, n, vm * s + .15);           // polovina krova bez pojasa uz sljeme
-      const az = azimut(n), dev = odstupanje(az);
-      // probaj panele uspravno i položeno, uzmi ono gdje ih više stane
-      const c = Math.cos(30 * Math.PI / 180);
-      const A = mreza(pol, u, n, PANEL.l * c, PANEL.l * c + .02, .35);
-      const B = mreza(pol, u, n, PANEL.w * c, PANEL.w * c + .02, .35, PANEL.l);
-      const lezece = B.length > A.length;
-      lica.push({ n, az, dev, pol, p: lezece ? B : A, lezece });
-    }
-    lica.sort((a, b) => a.dev - b.dev);
-    lica.forEach(l => { l.sjever = l.dev > 100; });        // sjeverna strana: koristi se tek kad južna nije dovoljna
-  } else {
-    // ravni krov: redovi uz onu ivicu zgrade koja je bliža pravcu istok-zapad, paneli gledaju na južniju stranu
-    const kand = [u, v].map(a => ({ a, n: { x: -a.y, y: a.x } }))
-      .flatMap(o => [o, { a: o.a, n: { x: -o.n.x, y: -o.n.y } }]);
-    const best = kand.reduce((b, o) => odstupanje(azimut(o.n)) < odstupanje(azimut(b.n)) ? o : b);
-    const d = PANEL.l * Math.cos(15 * Math.PI / 180), az = azimut(best.n);
-    lica.push({ n: best.n, az, dev: odstupanje(az), pol: Q, p: mreza(Q, best.a, best.n, d, d + .75, .6) });
-  }
-  return { lica, nagib: NAGIB[tip], u };
-}
-export function rasporedTlo(Q) {
-  const n = { x: 0, y: -1 }, u = { x: 1, y: 0 }, d = PANEL.l * Math.cos(25 * Math.PI / 180);
-  return { lica: [{ n, az: 180, dev: 0, pol: Q, p: mreza(Q, u, n, d, d + 1.9, .8) }], nagib: 25, u };
+  const V = Q.map(p => dot(p, v)), vm = (Math.min(...V) + Math.max(...V)) / 2, c = Math.cos(NAGIB * Math.PI / 180);
+  const lica = [1, -1].map(s => {
+    const n = { x: v.x * s, y: v.y * s }, az = azimut(n), dev = odstupanje(az);
+    const l = { n, az, dev, p: [], lezece: false, sjever: dev > MAX_ODSTUPANJE + 1e-9 };
+    if (l.sjever) return l;
+    const pol = odsijeci(Q, n, vm * s + .15);           // polovina krova bez pojasa uz sljeme
+    // probaj panele uspravno i položeno, uzmi ono gdje ih više stane
+    const A = mreza(pol, u, n, panel.l * c, panel.l * c + .02, .35, panel.w);
+    const B = mreza(pol, u, n, panel.w * c, panel.w * c + .02, .35, panel.l);
+    l.lezece = B.length > A.length; l.p = l.lezece ? B : A;
+    return l;
+  }).sort((a, b) => a.dev - b.dev);
+  return { lica, nagib: NAGIB, u };
 }

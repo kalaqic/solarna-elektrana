@@ -1,0 +1,56 @@
+body.adm{overflow:auto;background:#fff;height:auto}
+html{height:auto}
+input[type=password]{width:100%;height:52px;padding:0 14px;border:1px solid #d9d9dc;border-radius:var(--r);font:16px Inter,system-ui,sans-serif}
+.prijava{max-width:360px;margin:0 auto;padding:14vh 24px 40px}
+.prijava h1{font-size:30px;margin:18px 0 6px}.prijava .btn{margin-top:18px}.prijava .err{margin:12px 0 0}
+.avrh{position:sticky;top:0;z-index:10;display:flex;align-items:center;gap:8px 20px;padding:10px 28px;background:rgba(255,255,255,.8);-webkit-backdrop-filter:blur(16px);backdrop-filter:blur(16px);border-bottom:1px solid var(--line)}
+.avrh nav{display:flex;gap:2px;flex:1;overflow-x:auto;scrollbar-width:none}
+.avrh nav button{flex:none;background:none;border:0;padding:0 13px;height:44px;border-radius:8px;font-size:15px;font-weight:500;color:var(--muted);cursor:pointer;white-space:nowrap}
+.avrh nav button.on{color:var(--ink);background:var(--soft)}
+.avrh nav i{font-style:normal;background:var(--brend);color:#fff;border-radius:9px;font-size:12px;padding:1px 7px;margin-left:4px}
+#tijelo{max-width:980px;margin:0 auto;padding:32px 28px 140px}
+#tijelo h1{font-size:30px}#tijelo>p.muted{margin:8px 0 0}
+.gr{margin:34px 0 10px;display:flex;align-items:baseline;justify-content:space-between;gap:12px}
+.gr h2{font-size:18px}
+.gr small{color:var(--muted);font-size:14px;text-align:right}
+.tb{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.tb th{background:var(--brend);color:#fff;font-weight:600;font-size:13px;text-align:right;padding:10px 12px;white-space:nowrap}
+.tb th:first-child{text-align:left;border-radius:8px 0 0 0}.tb th:last-child{border-radius:0 8px 0 0}
+.tb td{padding:7px 12px;border-bottom:1px solid var(--line);text-align:right;height:52px}
+.tb td:first-child{text-align:left;font-weight:500}.tb td small{display:block;color:var(--muted);font-weight:400;font-size:13px}
+.tb td.sa{font-weight:600}.tb td.je,.tb td.pd{color:var(--muted)}
+.tb input[type=text]{height:38px;padding:0 10px;font-size:15px;text-align:right;width:112px;border-radius:8px}
+.tb input.kr{width:70px}.tb input.dg{width:170px;text-align:left}
+.tb input.lose{border-color:var(--bad);background:#fdf1ef}
+.tb .x{background:none;border:0;color:var(--muted);font-size:20px;width:38px;height:38px;border-radius:8px;cursor:pointer}.tb .x:hover{background:var(--soft);color:var(--bad)}
+.lag{display:inline-flex;align-items:center;gap:8px;cursor:pointer;min-height:38px}
+.proba{margin-top:40px;padding:22px;background:var(--soft);border-radius:14px}
+.proba .ul{display:flex;gap:12px;align-items:end;flex-wrap:wrap;margin:14px 0}
+.proba .fld{margin:0}.proba .seg{margin:0;background:#e6e6e9;min-width:190px}
+.proba select,.proba input[type=text]{height:48px;border:1px solid #d9d9dc;border-radius:var(--r);background:#fff;font:16px Inter,system-ui,sans-serif;padding:0 12px;width:130px}
+.proba .tb td{border-color:#e0e0e4;height:40px;padding:6px 0}.proba tr.s td{font-weight:600;font-size:17px}
+.kar{border:1px solid var(--line);border-radius:14px;padding:18px 20px;margin-top:14px}
+.kar .gl{display:flex;justify-content:space-between;gap:12px;align-items:baseline;flex-wrap:wrap}
+.kar .gl b{font-size:17px;font-weight:600}.kar .gl b+b{font-variant-numeric:tabular-nums}
+.kar p{margin:6px 0 0;font-size:15px;color:var(--ink2);white-space:pre-line}
+.kar p.m{color:var(--muted);font-size:14px}
+.zn{display:inline-block;font-size:13px;font-weight:600;padding:3px 9px;border-radius:7px;background:var(--soft);color:var(--ink2)}
+.zn.ok{background:#e8f4eb;color:var(--brend)}.zn.ce{background:#fff1d6;color:#7a4b00}
+.kar .dg{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap;align-items:center}
+.kar .btn{height:42px;padding:0 16px;font-size:15px}
+.kar .btn.crv{color:var(--bad)}
+.kar details summary{cursor:pointer;color:var(--ink2);font-size:14px;font-weight:500;padding:12px 0 4px}
+.kar details .tb td{height:36px;font-size:14px;padding:5px 0}
+.kar img{width:100%;max-width:260px;border-radius:10px;margin-top:10px;display:block}
+.dvije{display:grid;grid-template-columns:1fr 1fr;gap:0 16px}
+.traka{position:fixed;left:50%;bottom:20px;transform:translateX(-50%);z-index:20;display:flex;gap:10px;align-items:center;background:#fff;border:1px solid var(--line);box-shadow:0 10px 36px rgba(0,0,0,.16);border-radius:16px;padding:10px 10px 10px 20px;font-size:15px;width:max-content;max-width:calc(100% - 24px)}
+.traka .btn{flex:none;height:44px;padding:0 18px;font-size:15px}
+.obav{position:fixed;left:50%;bottom:24px;transform:translate(-50%,20px);opacity:0;pointer-events:none;background:var(--ink);color:#fff;border-radius:10px;padding:12px 18px;font-size:15px;transition:.25s;z-index:30;max-width:calc(100% - 32px)}
+.obav.on{opacity:1;transform:translate(-50%,0)}.obav.lose{background:var(--bad)}
+@media (max-width:760px){
+  .avrh{flex-wrap:wrap;padding:8px 16px}.avrh .znak{flex:1}.avrh nav{order:3;flex:none;width:100%}
+  .avrh .znak b{display:block}
+  #tijelo{padding:24px 16px 150px}
+  .tb .pd,.tb .je{display:none}.tb td,.tb th{padding-left:4px;padding-right:4px}.tb th{white-space:normal;line-height:1.25}.tb{font-size:14px}.tb input[type=text]{width:78px;padding:0 7px;font-size:14px}.tb input.kr{width:52px}.tb input.dg{width:88px}.tb .x{width:28px}.avrh nav button{padding:0 10px}
+  .dvije{grid-template-columns:1fr}.traka span{font-size:13.5px;line-height:1.3}.gr{flex-wrap:wrap}.gr small{text-align:left}
+}

@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Admin panel – TS Natural Energy</title>
+<link rel="icon" type="image/png" href="img/ikona.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+<link rel="stylesheet" href="css/admin.css">
+</head>
+<body class="adm">
+<form class="prijava" id="prijava" hidden>
+  <img src="img/logo.png" width="96" height="96" alt="TS Natural Energy">
+  <h1>Admin panel</h1>
+  <label class="fld"><span>Lozinka</span><input type="password" id="loz" autocomplete="current-password"></label>
+  <p class="err" id="pErr"></p>
+  <button class="btn full">Prijavi se</button>
+</form>
+<div id="panel" hidden>
+  <header class="avrh"><a class="znak" href="./"><img src="img/logo.png" width="40" height="40" alt=""><b>Admin panel</b></a>
+    <nav id="kartice"><button data-k="cijene">Cjenovnik</button><button data-k="ponude">Ponude</button><button data-k="recenzije">Recenzije <i id="nRec" hidden></i></button><button data-k="projekti">Projekti</button><button data-k="firma">Firma</button></nav>
+    <button class="link sm" id="odjava">Odjava</button></header>
+  <main id="tijelo"></main>
+</div>
+<div class="traka" id="traka" hidden><span id="trakaTxt">Imate izmjene koje nisu sačuvane.</span><button class="btn ghost" id="odbaci">Odbaci</button><button class="btn" id="sacuvaj">Sačuvaj</button></div>
+<div class="obav" id="obav" role="status"></div>
+<script type="module" src="js/admin.js"></script>
+</body>
+</html>
