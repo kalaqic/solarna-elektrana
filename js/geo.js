@@ -29,7 +29,7 @@ export function unutra(p, P) {
   }
   return c;
 }
-function udaljenostDoIvice(p, P) {
+export function udaljenostDoIvice(p, P) {
   let d = Infinity;
   for (let i = 0; i < P.length; i++) {
     const a = P[i], b = P[(i + 1) % P.length], ab = sub(b, a), t = Math.max(0, Math.min(1, dot(sub(p, a), ab) / (dot(ab, ab) || 1)));
@@ -39,7 +39,7 @@ function udaljenostDoIvice(p, P) {
 }
 
 /* konveksni omotač + najmanji zarotirani pravougaonik → 4 ugla */
-function omotac(pts) {
+export function omotac(pts) {
   const p = pts.slice().sort((a, b) => a.x - b.x || a.y - b.y);
   const cr = (o, a, b) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
   const lo = [], up = [];

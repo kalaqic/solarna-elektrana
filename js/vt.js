@@ -1,6 +1,8 @@
 /* Obrisi zgrada iz OpenStreetMap vektorskih pločica (OpenFreeMap, sloj "building").
    Mali dekoder Mapbox Vector Tile formata, bez dodatnih biblioteka. */
 
+import { omotac, unutra } from './geo.js';
+
 let tileUrl = null;
 async function urlPlocica() {
   if (tileUrl) return tileUrl;
@@ -69,10 +71,10 @@ export async function zgradeOkolo(lat, lng) {
   const tx = Math.floor(fx), ty = Math.floor(fy);
   const plocice = [[tx, ty]];
   const dx = fx - tx, dy = fy - ty;           // tačka blizu ivice: uzmi i susjednu pločicu
-  if (dx < .03) plocice.push([tx - 1, ty]); if (dx > .97) plocice.push([tx + 1, ty]);
-  if (dy < .03) plocice.push([tx, ty - 1]); if (dy > .97) plocice.push([tx, ty + 1]);
+  const R = .08, sx = dx < R ? -1 : dx > 1 - R ? 1 : 0, sy = dy < R ? -1 : dy > 1 - R ? 1 : 0;
+  if (sx) plocice.push([tx + sx, ty]); if (sy) plocice.push([tx, ty + sy]); if (sx && sy) plocice.push([tx + sx, ty + sy]);
   const url = await urlPlocica();
-  const out = [];
+  const out = [], rez = [];   // rez: zgrade presječene na granici pločice
   await Promise.all(plocice.map(async ([x, y]) => {
     const r = await fetch(url.replace('{z}', z).replace('{x}', x).replace('{y}', y));
     if (!r.ok) throw new Error('ploča ' + r.status);
@@ -85,12 +87,21 @@ export async function zgradeOkolo(lat, lng) {
       for (const ring of prstenovi(F.geom)) {
         let ar = 0; for (let i = 0; i < ring.length; i++) { const p = ring[i], q = ring[(i + 1) % ring.length]; ar += p[0] * q[1] - q[0] * p[1]; }
         if (ar <= 0 || ring.length < 3) continue;  // samo vanjski prstenovi
-        out.push(ring.map(([px, py]) => {
+        const cijela = ring.every(p => p[0] > 0 && p[1] > 0 && p[0] < ext && p[1] < ext);
+        (cijela ? out : rez).push(ring.map(([px, py]) => {
           const X = (x + px / ext) / n, Y = (y + py / ext) / n;
           return { lat: Math.atan(Math.sinh(Math.PI * (1 - 2 * Y))) * 180 / Math.PI, lng: X * 360 - 180 };
         }));
       }
     }
   }));
+  // presječeni komadi iste zgrade se preklapaju, pa se spoje u jednu
+  const xy = P => P.map(p => ({ x: p.lng, y: p.lat }));
+  const dodir = (A, B) => { const a = xy(A), b = xy(B), s = P => ({ x: P.reduce((t, p) => t + p.x, 0) / P.length, y: P.reduce((t, p) => t + p.y, 0) / P.length }); return a.some(p => unutra(p, b)) || b.some(p => unutra(p, a)) || unutra(s(a), b) || unutra(s(b), a); };
+  while (rez.length) {
+    let A = rez.pop(), i;
+    while ((i = rez.findIndex(B => dodir(A, B))) >= 0) { A = A.concat(rez.splice(i, 1)[0]); A = omotac(xy(A)).map(p => ({ lat: p.y, lng: p.x })); }
+    out.push(A);
+  }
   return out;
 }

@@ -4,10 +4,10 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#ffffff">
-<title>TS Natural Energy – solarna elektrana za vaš krov</title>
+<title>Solarni kalkulator: cijena elektrane za vaš krov | TS Natural Energy</title>
 <link rel="icon" type="image/png" href="img/ikona.png">
 <link rel="apple-touch-icon" href="img/ikona.png">
-<meta name="description" content="TS Natural Energy, Gradiška. Upišite adresu, označite krov i priložite račun za struju. Odmah vidite koliko panela stane, koliko košta i za koliko se isplati.">
+<meta name="description" content="Besplatan kalkulator solarne elektrane. Upišite adresu i odmah vidite koliko solarnih panela stane na krov, kolika je cijena i za koliko se isplati.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
@@ -28,10 +28,10 @@
 
     <div class="start" id="start">
       <p class="eyebrow">Korak 1 od 5</p>
-      <h1>Gdje je vaša kuća?</h1>
-      <p class="muted">Upišite adresu. Na satelitskom snimku ćemo pronaći vaš krov i izračunati koliko panela na njega stane.</p>
+      <h1>Solarni kalkulator za vaš krov</h1>
+      <p class="muted">Upišite adresu kuće. Na satelitskom snimku pronalazimo vaš krov i računamo koliko solarnih panela stane, kolika je cijena solarne elektrane i za koliko se isplati.</p>
       <form class="addr" id="addrForm" autocomplete="off">
-        <input type="text" id="addr" placeholder="Ulica i broj, mjesto" aria-label="Adresa" enterkeyhint="search">
+        <input type="text" id="addr" placeholder="Ulica i broj, mjesto" aria-label="Adresa kuće" enterkeyhint="search">
         <button type="submit" class="btn">Pronađi</button>
       </form>
       <ul class="list" id="rez"></ul>
@@ -42,7 +42,7 @@
     </div>
   </div>
 
-  <footer class="dno" id="dno"></footer>
+  <footer class="dno" id="dno">TS NATURAL ENERGY d.o.o. · Petra Mrkonjića 1, 78400 Gradiška · JIB 4405057500004</footer>
 </section>
 
 <!-- ============ APLIKACIJA ============ -->
@@ -57,7 +57,7 @@
         <svg width="12" height="12" viewBox="0 0 12 12" aria-hidden="true"><path d="M3 4.5l3 3 3-3" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg></button>
     </div>
     <span class="stepno" id="stepno">2/5</span>
-    <img class="bznak" src="img/logo.png" width="38" height="38" alt="TS Natural Energy">
+    <img class="bznak" src="img/logo.png" width="38" height="38" alt="TS Natural Energy, solarne elektrane Gradiška">
   </header>
   <div class="prog"><i id="progBar"></i></div>
 
@@ -74,9 +74,9 @@
         <section class="step" data-s="1">
           <div class="head">
             <div><p class="label">Krov</p><p class="big" id="roofArea">– m²</p></div>
-            <div class="right" id="capBox"><p class="label">Stane panela</p><p class="mid" id="roofCap">–</p></div>
+            <div class="right" id="capBox"><p class="label">Stane solarnih panela</p><p class="mid" id="roofCap">–</p></div>
           </div>
-          <p class="note" id="roofNote">Povucite bijele krugove na uglove svog krova. Ako nije označena vaša kuća, dodirnite je na snimku.</p>
+          <p class="note" id="roofNote">Krugovi pomjeraju uglove, a bijela linija cijelu oznaku. Ako nije označena vaša kuća, dodirnite je na snimku.</p>
 
           <p class="label sp">Čime je krov pokriven?</p>
           <div class="seg" role="radiogroup" aria-label="Krovni pokrivač">
@@ -91,7 +91,7 @@
           </div>
 
           <ul class="rows">
-            <li id="dirRow"><span>Paneli idu na stranu</span><b id="roofDir">–</b></li>
+            <li id="dirRow"><span>Solarni paneli idu na stranu</span><b id="roofDir">–</b></li>
             <li id="swapRow"><span>Sljeme krova <small class="hintsm">ili dodirnite isprekidanu liniju na snimku</small></span><button type="button" class="link sm" id="swap">Okreni</button></li>
             <li><span>Površina krova</span><b id="roofSurf">–</b></li>
           </ul>
@@ -102,13 +102,15 @@
         <section class="step" data-s="2" hidden>
           <p class="label">Račun za struju</p>
           <h3 class="h">Priložite zadnji račun</h3>
-          <p class="note">Iz PDF računa automatski čitamo potrošnju za zadnjih 12 mjeseci i cijenu koju plaćate.</p>
+          <p class="note">Uslikajte račun ili dodajte PDF. Potrošnju za zadnjih 12 mjeseci i cijenu struje čitamo automatski.</p>
 
           <label class="drop" id="drop">
             <input type="file" id="racun" accept="application/pdf,image/jpeg,image/png">
             <svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M11 15V3M6.5 7.5L11 3l4.5 4.5M3 15v4h16v-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/></svg>
-            <span id="dropTxt"><b>Odaberi PDF računa</b><small>ili sliku računa</small></span>
+            <span id="dropTxt"><b>Uslikaj ili odaberi račun</b><small>slika ili PDF, da se vidi cijela strana</small></span>
           </label>
+
+          <label class="btn ghost full kamera"><input type="file" id="kamera" accept="image/*" capture="environment">Otvori kameru</label>
 
           <div class="reading" id="reading" hidden><span class="spin"></span><span id="readTxt">Čitam račun…</span></div>
 
@@ -125,7 +127,7 @@
             <p class="note warn" id="billNote" hidden></p>
           </div>
 
-          <button type="button" class="link sm" id="manualBtn">Nemam PDF, upisaću potrošnju</button>
+          <button type="button" class="link sm" id="manualBtn">Nemam račun, upisaću potrošnju</button>
           <div id="manual" hidden>
             <div class="two">
               <label class="fld"><span>Prosječno mjesečno</span><span class="unit"><input type="number" inputmode="decimal" id="mAvg" min="0" placeholder="450"><i>kWh</i></span></label>
@@ -142,7 +144,7 @@
             <label><input type="radio" name="mode" value="max"><span>30% više</span></label>
           </div>
           <div class="head">
-            <div><p class="label">Snaga elektrane</p><p class="big" id="kwp">–</p></div>
+            <div><p class="label">Snaga solarne elektrane</p><p class="big" id="kwp">–</p></div>
             <div class="right"><p class="label" id="covLbl">Pokriva potrošnje</p><p class="mid ok" id="cov">–</p></div>
           </div>
           <p class="note" id="sysNote"></p>
@@ -153,21 +155,21 @@
           </div>
 
           <ul class="rows">
-            <li><span>Paneli</span><b id="rPan">–</b></li>
+            <li><span>Solarni paneli</span><b id="rPan">–</b></li>
             <li><span>Inverter</span><b id="rInv">–</b></li>
-            <li><span>Proizvodnja godišnje</span><b id="rProd">–</b></li>
+            <li><span>Proizvodnja struje godišnje</span><b id="rProd">–</b></li>
             <li><span>Vaša potrošnja godišnje</span><b id="rCons">–</b></li>
-            <li><span>Ušteda na računu godišnje</span><b id="rSave">–</b></li>
+            <li><span>Ušteda na računu za struju godišnje</span><b id="rSave">–</b></li>
             <li id="rSellRow"><span>Zarada od prodaje viška</span><b id="rSell">–</b></li>
           </ul>
 
           <div class="total">
-            <div><p class="label">Investicija sa PDV-om</p><p class="big" id="rCost">–</p></div>
+            <div><p class="label">Cijena elektrane sa PDV-om</p><p class="big" id="rCost">–</p></div>
             <div class="right"><p class="label">Povrat ulaganja</p><p class="mid" id="rPay">–</p></div>
           </div>
 
           <div class="god25" id="god25">
-            <p class="label sp">25 godina s elektranom</p>
+            <p class="label sp">25 godina sa solarnom elektranom</p>
             <p class="label">Čista ušteda, kad se odbije sve uloženo</p>
             <p class="big g25num" id="g25Num">0 KM</p>
             <p class="g25sub" id="g25Sub"></p>
@@ -176,12 +178,12 @@
             <p class="fine" id="g25Note"></p>
           </div>
 
-          <p class="label sp">Proizvodnja i potrošnja po mjesecima</p>
+          <p class="label sp">Proizvodnja i potrošnja struje po mjesecima</p>
           <div class="bars two-c" id="moBars"></div>
           <p class="legend"><i class="k c"></i>potrošnja <i class="k p"></i>proizvodnja</p>
 
           <div id="crtezBlok" class="crtezBlok">
-            <p class="label sp">Tehnički crtež</p>
+            <p class="label sp">Tehnički crtež solarnih panela na krovu</p>
             <button type="button" class="crtez" id="crtez" aria-label="Otvori tehnički crtež"></button>
             <div class="crtezDug">
               <button type="button" class="link sm" id="crtezOtvori">Otvori uvećano</button>
@@ -198,7 +200,7 @@
         <section class="step" data-s="4" hidden>
           <h3 class="h">Kako ide dalje?</h3>
           <ol class="proces">
-            <li><b>Ponuda stiže na vaš email</b><span>Dobijate PDF sa proračunom, cijenom i crtežom krova.</span></li>
+            <li><b>Ponuda stiže na vaš email</b><span>Dobijate PDF sa proračunom, cijenom solarne elektrane i crtežom krova.</span></li>
             <li><b>Pregledate je i potvrdite</b><span>Ako vam odgovara, u mejlu kliknite „Potvrdi ponudu“.</span></li>
             <li><b>Mi vas kontaktiramo</b><span>Javljamo se u najkraćem mogućem roku i dogovaramo izlazak na teren.</span></li>
           </ol>
@@ -209,7 +211,7 @@
               <label><input type="radio" name="dozvola" value="ne"><span>Ne, nema</span></label>
             </div>
           </div>
-          <p class="note warn" id="dozNota" hidden>Dozvola je važna za priključenje elektrane. Ponudu možete dobiti i bez nje, a o rješenju ćemo se dogovoriti.</p>
+          <p class="note warn" id="dozNota" hidden>Dozvola je važna za priključenje solarne elektrane na mrežu. Ponudu možete dobiti i bez nje, a o rješenju ćemo se dogovoriti.</p>
           <label class="fld"><span>Ime i prezime</span><input type="text" id="ime" maxlength="80" autocomplete="name"></label>
           <label class="fld"><span>Email <small>na njega šaljemo ponudu</small></span><input type="email" id="email" maxlength="120" autocomplete="email"></label>
           <label class="fld"><span>Telefon</span><input type="tel" id="tel" maxlength="30" autocomplete="tel" placeholder="06x xxx xxx"></label>

@@ -3,7 +3,7 @@
    - grafikon potrošnje za 12 mjeseci (ERS): stubići su vektorski pravougaonici,
      a brojevi iznad njih su vektorski glifovi koje prepoznajemo po obliku. */
 
-const MJ = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
+export const MJ = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
 
 // potpis glifa (DejaVu Sans, kako ga crta generator računa) → cifra
 const GLIF = {
@@ -20,7 +20,7 @@ const GLIF = {
   'MLLLLZ@2': '.'
 };
 
-const broj = s => { if (s == null) return NaN; s = String(s).trim(); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/[.,](?=\d{3}\b)/g, ''); return parseFloat(s); };
+export const broj = s => { if (s == null) return NaN; s = String(s).trim(); if (/,\d{1,2}$/.test(s)) s = s.replace(/\./g, '').replace(',', '.'); else s = s.replace(/[.,](?=\d{3}\b)/g, ''); return parseFloat(s); };
 
 /* ---------- tekst u redove ---------- */
 async function linije(page) {
@@ -141,6 +141,11 @@ export async function procitajRacun(file, pdfjs) {
   // grafikon 12 mjeseci
   try { const g = await grafikon(page, pdfjs.OPS); if (g && g.length >= 6) res.mjeseci = g; } catch (e) { console.warn(e); }
 
+  return zavrsi(res);
+}
+
+/* iz pročitanih brojeva: oznake mjeseci i godišnja potrošnja (isto za PDF i za sliku) */
+export function zavrsi(res) {
   // oznake mjeseci za grafikon (zadnji stubić = mjesec prije perioda računa)
   if (res.mjeseci.length) {
     const kraj = res.period ? res.period.mjesec - 1 : null;

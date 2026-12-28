@@ -1,6 +1,7 @@
-import { projekcija, povrsina, unutra, pravougaonik, rasporedKrov, strana, NAGIB } from './geo.js';
+import { projekcija, povrsina, unutra, udaljenostDoIvice, pravougaonik, rasporedKrov, strana, NAGIB } from './geo.js';
 import { procitajRacun } from './bill.js';
 import { zgradeOkolo } from './vt.js';
+import { snimak, pomak, dotjeraj, uklopi, nadjiKrov } from './poravnaj.js';
 import { crtez } from './crtez.js';
 import { izracunaj, kapacitet, MJESECNO } from './obracun.js';
 import { TABELA } from './pocetna-tabela.js';
@@ -118,12 +119,12 @@ function main() {
   $('#where').addEventListener('click', () => { history.pushState({ s: 0 }, ''); nazadNaAdresu(); });
 
   /* ================= MAPA ================= */
-  let map = null, P = null, lyr = {};
+  let map = null, P = null, lyr = {}, sat = null, snimakSpreman = Promise.resolve();
   function initMap() {
     if (map) return;
     map = L.map('map', { zoomControl: false, preferCanvas: true, maxZoom: 21, zoomSnap: .5, tap: false });
     const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer';
-    const sat = L.tileLayer(ESRI + '/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Snimak © Esri' }).addTo(map);
+    sat = L.tileLayer(ESRI + '/tile/{z}/{y}/{x}', { maxZoom: 21, maxNativeZoom: 18, attribution: 'Snimak © Esri' }).addTo(map);
     // Esri na nekim mjestima ima oštrije snimke (z19/z20). Provjeri za trenutni kraj i koristi najbolji koji postoji.
     let nzKljuc = '';
     const plocica = (ll, z) => {
@@ -145,7 +146,7 @@ function main() {
       }
       if (k === nzKljuc && sat.options.maxNativeZoom !== z) { map.removeLayer(sat); sat.options.maxNativeZoom = z; sat.addTo(map); }
     }
-    map.on('moveend', najboljiSnimak);
+    map.on('moveend', () => { const p = najboljiSnimak(); if (map.getZoom() >= 16) snimakSpreman = Promise.all([snimakSpreman, p]); });
     L.control.zoom({ position: 'bottomright' }).addTo(map);
     lyr.panels = L.layerGroup().addTo(map);
     map.on('click', e => { if (S.step === 1) klikNaMapu(e.latlng); });
@@ -156,10 +157,13 @@ function main() {
   const uLL = Q => Q.map(proj().ll);
   const hint = t => { $('#maphint').textContent = t || ''; };
 
+  const rok = (p, ms) => Promise.race([p, new Promise((_, r) => setTimeout(() => r(new Error('rok')), ms))]);
+  let trazenje = 0;
   async function nadjiKucu(ll, prvi) {
-    hint('Tražim vašu kuću na snimku…');
+    const ja = ++trazenje; hint('Tražim vašu kuću na snimku…');
     let Q = null;
-    try { Q = await zgradaOSM(ll); } catch (e) { Q = null; }
+    try { Q = await prepoznajKrov(ll, prvi); } catch (e) { console.warn(e); }
+    if (ja !== trazenje || S.step !== 1) return;   // u međuvremenu je dodirnuta druga kuća
     if (!Q) {
       const c = proj().xy(ll), w = 5.5, h = 4.5;
       Q = uLL([{ x: c.x - w, y: c.y - h }, { x: c.x + w, y: c.y - h }, { x: c.x + w, y: c.y + h }, { x: c.x - w, y: c.y + h }]);
@@ -167,39 +171,78 @@ function main() {
     } else hint('Provjerite da se oznaka poklapa sa krovom');
     S.roof = Q; crtajKrov(); racunajKrov();
     map.fitBounds(L.latLngBounds(Q.map(p => [p.lat, p.lng])).pad(1.4), { maxZoom: 20, animate: true });
-    setTimeout(() => hint(''), 4500);
+    setTimeout(() => { if (ja === trazenje) hint(''); }, 4500);
   }
-  async function zgradaOSM(ll) {
+  async function obrisi(ll) {
     // 1) OSM obrisi iz vektorskih pločica (brzo, keširano na CDN-u)
-    let poligoni = null;
-    try { poligoni = await Promise.race([zgradeOkolo(ll.lat, ll.lng), new Promise((_, r) => setTimeout(() => r(new Error('rok')), 6000))]); }
+    try { return await rok(zgradeOkolo(ll.lat, ll.lng), 6000); }
     catch (e) {
       // 2) rezerva: Overpass
       try {
-        const q = `[out:json][timeout:10];way["building"](around:40,${ll.lat},${ll.lng});out geom;`;
+        const q = `[out:json][timeout:10];way["building"](around:60,${ll.lat},${ll.lng});out geom;`;
         const ctl = new AbortController(); const t = setTimeout(() => ctl.abort(), 9000);
         const r = await fetch('https://overpass-api.de/api/interpreter', { method: 'POST', body: 'data=' + encodeURIComponent(q), headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, signal: ctl.signal });
         clearTimeout(t); const j = await r.json();
-        poligoni = (j.elements || []).filter(e => e.geometry).map(e => e.geometry.map(g => ({ lat: g.lat, lng: g.lon })));
-      } catch (e2) { return null; }
+        return (j.elements || []).filter(e => e.geometry).map(e => e.geometry.map(g => ({ lat: g.lat, lng: g.lon })));
+      } catch (e2) { return []; }
     }
-    const c = proj().xy(ll);
-    const zg = poligoni.filter(g => g.length >= 4).map(g => {
-      const pts = g.map(proj().xy);
-      const cx = pts.reduce((s, p) => s + p.x, 0) / pts.length, cy = pts.reduce((s, p) => s + p.y, 0) / pts.length;
-      return { pts, in: unutra(c, pts), d: Math.hypot(cx - c.x, cy - c.y), a: povrsina(pts) };
-    }).filter(z => z.a > 25 && z.a < 2500 && z.d < 120);
-    if (!zg.length) return null;
-    const z = zg.filter(z => z.in).sort((a, b) => a.a - b.a)[0] || zg.sort((a, b) => a.d - b.d)[0];
-    if (!z.in && z.d > 25) return null;
-    return uLL(pravougaonik(z.pts));
+  }
+  /* krov oko tačke: obris iz karte, pa poravnanje sa ivicama krovova na snimku */
+  async function prepoznajKrov(ll, prvi) {
+    const px = projekcija(ll.lat, ll.lng);   // tačka je (0, 0)
+    const [G, S0] = await Promise.all([obrisi(ll),
+      rok(snimakSpreman, 2500).catch(() => {}).then(() => rok(snimak(ll, sat.options.maxNativeZoom, 80), 6000)).catch(() => null)]);
+    const O = { x: 0, y: 0 }, zg = G.filter(g => g.length >= 4).map(g => {
+      const pts = g.map(px.xy).filter((p, i, a) => i === 0 || Math.hypot(p.x - a[i - 1].x, p.y - a[i - 1].y) > .05), n = pts.length;
+      return { pts, a: povrsina(pts), d: Math.hypot(pts.reduce((s, p) => s + p.x, 0) / n, pts.reduce((s, p) => s + p.y, 0) / n) };
+    }).filter(z => z.a > 25 && z.a < 5000 && z.d < 160);
+    const nadji = (c, max) => {
+      const u = zg.filter(z => unutra(c, z.pts)).sort((a, b) => a.a - b.a)[0]; if (u) return u;
+      const b = zg.map(z => ({ z, d: udaljenostDoIvice(c, z.pts) })).sort((a, b) => a.d - b.d)[0];
+      return b && b.d < max ? b.z : null;
+    };
+    const okolo = cilj => { const L = zg.filter(z => z.a > 40 && z.d < 60).sort((a, b) => a.d - b.d).slice(0, 12).map(z => z.pts); if (cilj && !L.includes(cilj.pts)) L.push(cilj.pts); return L; };
+    // adresa je u koordinatama karte, a dodir prstom u koordinatama snimka, pa se kod dodira prvo oduzme pomak snimka
+    let z;
+    if (prvi) z = nadji(O, 20);
+    else { const p = S0 && zg.length ? pomak(S0, okolo(), null) : O; z = nadji({ x: -p.x, y: -p.y }, 3); }
+    if (z && !S0) return pravougaonik(z.pts).map(px.ll);
+    if (z) {
+      const p = pomak(S0, okolo(z), z.pts), d = dotjeraj(S0, z.pts, p.x, p.y);
+      return uklopi(S0, pravougaonik(z.pts.map(q => ({ x: q.x + d.x, y: q.y + d.y })))).map(px.ll);
+    }
+    if (!S0) return null;
+    const n = nadjiKrov(S0, O);   // kuća nije ucrtana u kartu
+    return n.v > (prvi ? 90 : 60) ? n.Q.map(px.ll) : null;
   }
   function klikNaMapu(ll) {
-    $('#roofNote').textContent = 'Povucite bijele krugove na uglove svog krova. Ako nije označena vaša kuća, dodirnite je na snimku.';
+    $('#roofNote').textContent = 'Krugovi pomjeraju uglove, a bijela linija cijelu oznaku. Ako nije označena vaša kuća, dodirnite je na snimku.';
     if (S.roof && unutra(proj().xy(ll), uXY(S.roof))) return;
     nadjiKucu(ll, false);
   }
 
+  /* povlačenje bijele linije pomjera cijelu oznaku; linija za hvatanje je šira od nacrtane, da se lako pogodi i prstom */
+  let crtac = null;
+  function pomjeranje(kljuc) {
+    if (!crtac) { map.createPane('pomjeri').style.zIndex = 450; crtac = L.svg({ pane: 'pomjeri', padding: .5 }); }
+    const l = L.polygon(S[kljuc], { renderer: crtac, pane: 'pomjeri', className: 'vuci', color: '#fff', weight: 26, opacity: 0, fill: false, bubblingMouseEvents: false });
+    l.on('add', () => {
+      const el = l.getElement(); if (el.dataset.ok) return; el.dataset.ok = 1;
+      L.DomEvent.disableClickPropagation(el);
+      let od = null, Q0 = null, raf = 0;
+      el.addEventListener('pointerdown', e => {
+        if (e.button || S.step !== 1 || od) return; e.preventDefault(); el.setPointerCapture(e.pointerId);
+        od = { id: e.pointerId, ll: map.mouseEventToLatLng(e) }; Q0 = S[kljuc].map(p => ({ lat: p.lat, lng: p.lng })); el.classList.add('drzi'); trazenje++; hint('');
+      });
+      el.addEventListener('pointermove', e => {
+        if (!od || e.pointerId !== od.id) return; const t = map.mouseEventToLatLng(e), a = t.lat - od.ll.lat, b = t.lng - od.ll.lng;
+        S[kljuc] = Q0.map(p => ({ lat: p.lat + a, lng: p.lng + b })); cetvorougao(kljuc); cancelAnimationFrame(raf); raf = requestAnimationFrame(racunajKrov);
+      });
+      const kraj = e => { if (!od || e.pointerId !== od.id) return; od = null; el.classList.remove('drzi'); racunajKrov(); };
+      el.addEventListener('pointerup', kraj); el.addEventListener('pointercancel', kraj);
+    });
+    return l.addTo(map);
+  }
   /* četvorougao sa 4 okrugla ugla */
   function cetvorougao(kljuc, boja) {
     const Q = S[kljuc];
@@ -209,18 +252,19 @@ function main() {
       o.h = Q.map((p, i) => {
         const m = L.marker(p, { draggable: true, icon: L.divIcon({ className: 'hnd', html: '<i></i>', iconSize: [44, 44], iconAnchor: [22, 22] }), keyboard: false, autoPan: true }).addTo(map);
         let raf = 0;
-        m.on('drag', () => { S[kljuc][i] = m.getLatLng(); o.poly.setLatLngs(S[kljuc]); cancelAnimationFrame(raf); raf = requestAnimationFrame(racunajKrov); });
+        m.on('drag', () => { S[kljuc][i] = m.getLatLng(); o.poly.setLatLngs(S[kljuc]); o.linija.setLatLngs(S[kljuc]); cancelAnimationFrame(raf); raf = requestAnimationFrame(racunajKrov); });
         m.on('dragend', racunajKrov);
         return m;
       });
+      o.linija = pomjeranje(kljuc);
       o.tag = L.tooltip({ permanent: true, direction: 'top', offset: [0, -10], className: 'tag', interactive: false });
     } else {
-      o.poly.setLatLngs(Q); o.h.forEach((m, i) => m.setLatLng(Q[i]));
+      o.poly.setLatLngs(Q); o.linija.setLatLngs(Q); o.h.forEach((m, i) => m.setLatLng(Q[i]));
     }
     return o;
   }
-  function ukloni(kljuc) { const o = lyr[kljuc]; if (!o) return; o.poly && map.removeLayer(o.poly); o.h.forEach(m => map.removeLayer(m)); o.tag && map.removeLayer(o.tag); delete lyr[kljuc]; }
-  function rucke(vidljive) { if (lyr.roof) lyr.roof.h.forEach(m => vidljive ? m.addTo(map) : map.removeLayer(m)); }
+  function ukloni(kljuc) { const o = lyr[kljuc]; if (!o) return; o.poly && map.removeLayer(o.poly); o.linija && map.removeLayer(o.linija); o.h.forEach(m => map.removeLayer(m)); o.tag && map.removeLayer(o.tag); delete lyr[kljuc]; }
+  function rucke(vidljive) { if (lyr.roof) [lyr.roof.linija, ...lyr.roof.h].forEach(m => vidljive ? m.addTo(map) : map.removeLayer(m)); }
   function centar(Q) { const c = Q.reduce((s, p) => ({ lat: s.lat + p.lat / Q.length, lng: s.lng + p.lng / Q.length }), { lat: 0, lng: 0 }); return c; }
   function tag(kljuc, html) { const o = lyr[kljuc]; if (!o) return; const Q = S[kljuc], vrh = Q.reduce((a, p) => p.lat > a.lat ? p : a, Q[0]); o.tag.setLatLng({ lat: vrh.lat, lng: centar(Q).lng }).setContent(html); if (!map.hasLayer(o.tag)) o.tag.addTo(map); }
 
@@ -275,24 +319,36 @@ function main() {
     }
     return pdfLib;
   }
-  $('#racun').addEventListener('change', async () => {
-    const f = $('#racun').files[0]; if (!f) return;
-    S.fajl = f; S.racun = null; S.mjesecno = null;
+  for (const ulaz of ['#racun', '#kamera']) $(ulaz).addEventListener('change', async () => {
+    const f = $(ulaz).files[0]; if (!f) return;
+    S.godisnje = 0; $('#mAvg').value = ''; S.fajl = f; S.racun = null; S.mjesecno = null;
     $('#drop').classList.add('has');
     $('#dropTxt').innerHTML = `<b>${esc(f.name)}</b><small>${fmt(f.size / 1048576, 1)} MB · dodirnite za drugi fajl</small>`;
     $('#err').textContent = '';
     const pdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name);
-    if (!pdf) { $('#billOut').hidden = true; rucno('Sliku računa ne možemo pročitati automatski. Upišite potrošnju sa računa, a sliku šaljemo uz upit.'); return; }
     $('#reading').hidden = false; $('#readTxt').textContent = 'Čitam račun…'; $('#billOut').hidden = true;
+    $('#manual').hidden = true; $('#manualBtn').hidden = false; $(ulaz).value = '';
+    const jos = () => S.fajl === f;   // u međuvremenu je izabran drugi fajl
+    const sSlike = async x => {
+      $('#readTxt').textContent = 'Čitam sliku računa. Traje do pola minute…';
+      const { procitajSliku } = await import('./slika.js'); return procitajSliku(x);
+    };
     try {
-      const lib = await pdfjs();
-      const r = await procitajRacun(f, lib);
+      let r;
+      if (pdf) {
+        const lib = await pdfjs(); r = await procitajRacun(f, lib);
+        if (!r.ok && jos()) {   // skeniran PDF nema teksta u sebi, pa se čita kao slika
+          const st = await (await lib.getDocument({ data: new Uint8Array(await f.arrayBuffer()), verbosity: 0, isEvalSupported: false }).promise).getPage(1), v0 = st.getViewport({ scale: 1 }), vp = st.getViewport({ scale: 2800 / Math.max(v0.width, v0.height) });
+          const c = document.createElement('canvas'); c.width = Math.round(vp.width); c.height = Math.round(vp.height); await st.render({ canvas: c, canvasContext: c.getContext('2d'), viewport: vp }).promise; r = await sSlike(c);
+        }
+      } else r = await sSlike(f);
+      if (!jos()) return;
       $('#reading').hidden = true;
-      if (!r.ok) { rucno('Na ovom računu nismo pronašli potrošnju. Upišite je ručno.'); return; }
+      if (!r.ok) { rucno(pdf ? 'Na ovom računu nismo pronašli potrošnju. Upišite je ručno.' : 'Sa ove slike nismo uspjeli pročitati potrošnju. Uslikajte cijeli račun odozgo, po dobrom svjetlu, ili upišite potrošnju ručno.'); return; }
       S.racun = r; S.godisnje = r.godisnje; if (r.cijena && r.cijena > .05 && r.cijena < 1) S.cijena = r.cijena;
       S.mjesecno = kalendar(r);
       prikaziRacun(r);
-    } catch (e) { console.error(e); $('#reading').hidden = true; rucno('Ovaj PDF nismo uspjeli pročitati. Upišite potrošnju ručno.'); }
+    } catch (e) { console.error(e); if (!jos()) return; $('#reading').hidden = true; rucno((pdf ? 'Ovaj PDF' : 'Ovu sliku') + ' nismo uspjeli pročitati. Upišite potrošnju ručno.'); }
   });
   function kalendar(r) {
     // potrošnja po mjesecima u kalendaru (jan…dec): zadnjih 11 sa grafikona + tekući mjesec
@@ -308,7 +364,7 @@ function main() {
     $('#avg').textContent = fmt(S.godisnje / 12) + ' kWh';
     $('#year').textContent = fmt(S.godisnje) + ' kWh';
     $('#price').textContent = fmt(S.cijena, 2) + ' KM/kWh';
-    $('#billSrc').textContent = [r.period ? `${String(r.period.mjesec).padStart(2, '0')}/${r.period.godina}` : '', r.izvor].filter(Boolean).join(' · ') || 'PDF';
+    $('#billSrc').textContent = [r.period ? `${String(r.period.mjesec).padStart(2, '0')}/${r.period.godina}` : '', r.izvor].filter(Boolean).join(' · ') || (r.slika ? 'Slika' : 'PDF');
     const vr = r.mjeseci.length ? [...r.mjeseci.slice(-11), r.trenutni || 0] : [];
     const ozn = r.mjeseci.length ? [...(r.oznake || []).slice(-11), r.period ? MJ[r.period.mjesec - 1] : ''] : [];
     const mx = Math.max(1, ...vr);
@@ -533,7 +589,7 @@ function main() {
   $$('input[name="mode"]').forEach(r => r.addEventListener('change', () => { S.mode = r.value; prikaziRezultat(); }));
 
   /* ================= KORACI ================= */
-  const NASLOV = { 1: 'Krov', 2: 'Račun za struju', 3: 'Vaša elektrana', 4: 'Zatražite ponudu', 5: 'Poslano', 6: 'Kontakt' };
+  const NASLOV = { 1: 'Krov', 2: 'Račun za struju', 3: 'Solarna elektrana', 4: 'Zatražite ponudu', 5: 'Poslano', 6: 'Kontakt' };
   const DUGME = { 1: 'Dalje', 2: 'Izračunaj elektranu', 3: 'Zatraži ponudu', 4: 'Pošalji mi ponudu', 6: 'Pošalji poruku' };
   function idiNa(k, push = true) {
     if (k === 0) { nazadNaAdresu(); return; }

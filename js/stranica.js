@@ -13,7 +13,7 @@ function projekti(R) {
   const io = new IntersectionObserver(es => es.forEach(async e => {
     if (!e.isIntersecting) return; io.unobserve(e.target); const id = e.target.dataset.id, x = R.find(p => String(p.id) === id);
     if (!x || !x.slika) return;
-    try { const r = await (await fetch(`${API}?a=slika&id=${encodeURIComponent(id)}`)).json(); if (r.ok && /^data:image\/(jpeg|png);base64,/.test(r.slika)) { const im = new Image(); im.alt = x.naziv; im.src = r.slika; e.target.querySelector('.ps').replaceChildren(im); } } catch (g) {}
+    try { const r = await (await fetch(`${API}?a=slika&id=${encodeURIComponent(id)}`)).json(); if (r.ok && /^data:image\/(jpeg|png);base64,/.test(r.slika)) { const im = new Image(); im.alt = ['Solarna elektrana', x.naziv, x.mjesto, x.kwp && String(x.kwp).replace('.', ',') + ' kWp'].filter(Boolean).join(', '); im.src = r.slika; e.target.querySelector('.ps').replaceChildren(im); } } catch (g) {}
   }), { rootMargin: '300px' });
   $$('#projLista article').forEach(a => io.observe(a));
 }
@@ -28,6 +28,6 @@ if (forma) forma.addEventListener('submit', async e => {
   er.textContent = !oc ? 'Izaberite ocjenu.' : f.ime.value.trim().length < 2 ? 'Upišite ime.' : f.tekst.value.trim().length < 5 ? 'Napišite nekoliko riječi.' : '';
   if (er.textContent) return;
   b.disabled = true;
-  try { await api('recenzija', { ime: f.ime.value, mjesto: f.mjesto.value, tekst: f.tekst.value, ocjena: +oc.value, zamka: f.zamka.value }); f.innerHTML = '<h3>Hvala na recenziji!</h3><p class="muted">Objavićemo je čim je pregledamo.</p>'; }
+  try { await api('recenzija', { ime: f.ime.value, mjesto: f.mjesto.value, tekst: f.tekst.value, ocjena: +oc.value, zamka: f.zamka.value }); f.innerHTML = '<h2>Hvala na recenziji!</h2><p class="muted">Objavićemo je čim je pregledamo.</p>'; }
   catch (g) { er.textContent = g.message; b.disabled = false; }
 });
