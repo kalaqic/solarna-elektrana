@@ -17,16 +17,16 @@ export const POTROSACI = [
 ];
 
 /* koliko panela staje na krov, za format s kojim se dobija najviše snage */
-export function kapacitet(T, roof, swap) {
+export function kapacitet(T, roof, swap, ravan) {
   let best = null;
   for (const p of T.paneli) {
-    const rk = rasporedKrov(roof, swap, p), n = rk.lica.reduce((s, l) => s + l.p.length, 0);
+    const rk = rasporedKrov(roof, swap, p, ravan), n = rk.lica.reduce((s, l) => s + l.p.length, 0);
     if (!best || n * p.wp > best.n * best.panel.wp) best = { n, rk, panel: p };
   }
   return best;
 }
 
-/* u = { roof, swap, pokrov, lat, godisnje, cijena, mode } */
+/* u = { roof, swap, ravan, pokrov, lat, godisnje, cijena, mode } */
 export function izracunaj(T, u) {
   let best = null;
   for (const p of T.paneli) {
@@ -43,8 +43,8 @@ function bolji(a, b, u) {
   return da ? a.uk < b.uk : a.prod > b.prod;
 }
 function zaPanel(T, u, p) {
-  const Y0 = prinos(u.lat), kWp1 = p.wp / 1000, rk = rasporedKrov(u.roof, u.swap, p), kand = [];
-  rk.lica.forEach((l, li) => l.p.forEach(q => kand.push({ C: q.C, r: q.r, li, az: l.az, e: kWp1 * Y0 * faktorOrijentacije(l.dev) })));
+  const Y0 = prinos(u.lat), kWp1 = p.wp / 1000, rk = rasporedKrov(u.roof, u.swap, p, u.ravan), kand = [], tF = rk.ravan ? .97 : 1;   // manji nagib daje oko 3% manje
+  rk.lica.forEach((l, li) => l.p.forEach(q => kand.push({ C: q.C, r: q.r, li, az: l.az, e: kWp1 * Y0 * faktorOrijentacije(l.dev) * tF })));
   const nMax = p.crijep.length - 1, dost = Math.min(kand.length, nMax), E = u.godisnje;
   let nPrag = 0; while (nPrag < nMax && obracunskiKw((nPrag + 1) * kWp1) <= T.granica + 1e-9) nPrag++;
   const suma = n => kand.slice(0, n).reduce((s, k) => s + k.e, 0);

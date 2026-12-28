@@ -59,7 +59,7 @@ export function crtez(d) {
   let u = d.rk.u, v = { x: -u.y, y: u.x };
   if (v.y < 0) { u = { x: -u.x, y: -u.y }; v = { x: -v.x, y: -v.y }; }
   const T = p => ({ X: p.x * u.x + p.y * u.y, Y: p.x * v.x + p.y * v.y });
-  const roof = d.roof.map(T), PANEL = d.panel;
+  const roof = d.roof.map(T), PANEL = d.panel, ravan = !!d.rk.ravan;
   const nagib = d.rk.nagib, tg = Math.tan(nagib * Math.PI / 180);
   const pan = d.paneli.map(p => ({ ...p, P: p.C.map(T) }));
   pan.forEach(p => { p.cx = p.P.reduce((s, q) => s + q.X, 0) / 4; p.cy = p.P.reduce((s, q) => s + q.Y, 0) / 4; });
@@ -107,7 +107,7 @@ export function crtez(d) {
 
   // krov
   pl(roof.map(S), 'o');
-  {
+  if (!ravan) {
     const r = naY(roof, ym);
     if (r) { ln(S({ X: r[0], Y: ym }), S({ X: r[1], Y: ym }), 'o2'); tx(px(r[1]) + 1.5, py(ym) + .8, 'sljeme', { fs: 2.2, a: 'start' }); }
   }
@@ -125,7 +125,8 @@ export function crtez(d) {
     pl([b, { x: b.x - ux * 2.2 - uy * .9, y: b.y - uy * 2.2 + ux * .9 }, { x: b.x - ux * 2.2 + uy * .9, y: b.y - uy * 2.2 - ux * .9 }], 'af');
     tx(a.x + 2.6, (a.y + b.y) / 2 + 1, lab, { fs: 2.4, a: 'start', c: 'hl' });
   };
-  {
+  if (ravan) tx(px(rb.x1) + 2, py(ym) + .8, `paneli ${nagib}°`, { fs: 2.2, a: 'start' });
+  else {
     // strelicu stavi u slobodan dio krova (lijevo ili desno od panela), ako ga ima
     const gdje = fp => {
       if (!fp) return rb.x0 + Math.min(1.2, (rb.x1 - rb.x0) * .15);
@@ -156,7 +157,7 @@ export function crtez(d) {
   lanacX(fD, dno, 1);
   kota([{ x: px(rb.x0), y: dno }, { x: px(rb.x1), y: dno }], { x: 0, y: 14.5 }, k);
   if (fG) lanacX(fG, vrh, -1);
-  const ys = uzLiniju([rb.y0, rb.y1, ...(fD && fG ? [] : [ym]), ...(fD ? [fD.y0, fD.y1] : []), ...(fG ? [fG.y0, fG.y1] : [])]);
+  const ys = uzLiniju([rb.y0, rb.y1, ...(ravan || (fD && fG) ? [] : [ym]), ...(fD ? [fD.y0, fD.y1] : []), ...(fG ? [fG.y0, fG.y1] : [])]);
   kota(ys.map(Y => ({ x: lijevo, y: py(Y) })), { x: -7, y: 0 }, k, { k: true });
   kota([{ x: lijevo, y: dno }, { x: lijevo, y: vrh }], { x: -14.5, y: 0 }, k);
 
@@ -183,7 +184,7 @@ export function crtez(d) {
   tx(L0 + 4, y, 'PRESJEK A–A', { fs: 4, a: 'start', w: 700 });
   // raspon presjeka
   const s0 = rb.y0, s1 = rb.y1;
-  const sm = (s0 + s1) / 2, Hs = (sm - s0) * tg;
+  const sm = (s0 + s1) / 2, visP = (d.rk.lica[0].lezece ? PANEL.w : PANEL.l) * Math.sin(nagib * Math.PI / 180), Hs = ravan ? .12 + visP : (sm - s0) * tg;
   const mj2 = SK.find(s => (s1 - s0) * 1000 / s <= 150 && (Hs + 1.32) * 1000 / s <= 29) || SK[SK.length - 1];
   const k2 = 1000 / mj2;
   tx(R0 - 4, y, `M 1:${mj2}`, { fs: 3.2, a: 'end' });
@@ -215,7 +216,17 @@ export function crtez(d) {
     tx(P.x + (r + 3.2) * Math.cos(am), P.y - (r + 3.2) * Math.sin(am) + 1, lab, { fs: 2.5 });
   };
 
-  {
+  if (ravan) {
+    const h0 = .12, tacke = [s0, s1], R = redovi(0);
+    [s0, s1 - .25].forEach(s => o.push(`<rect class="sh" x="${f(sx(s))}" y="${f(sy(.35))}" width="${f(.25 * k2)}" height="${f(.35 * k2)}"/>`));   // atika
+    R.forEach(([a, b]) => {
+      const A = { x: sx(a), y: sy(h0) }, B = { x: sx(b), y: sy(h0 + visP) }, L = hyp(B.x - A.x, B.y - A.y), nx = (B.y - A.y) / L * .05 * k2, ny = -(B.x - A.x) / L * .05 * k2;
+      pl([A, B, { x: B.x + nx, y: B.y + ny }, { x: A.x + nx, y: A.y + ny }], 'ps');
+      ln(A, { x: A.x, y: sy(0) }, 't'); ln(B, { x: B.x, y: sy(0) }, 't'); tacke.push(a, b);
+    });
+    kota(uzLiniju(tacke).map(s => ({ x: sx(s), y: sy(-ploca - zid) })), { x: 0, y: 6 }, k2);
+    if (R.length) { const b = R[R.length - 1][1]; kota([{ x: sx(b), y: sy(0) }, { x: sx(b), y: sy(h0 + visP) }], { x: sx(s1) - sx(b) + 8, y: 0 }, k2); ugao({ x: sx(R[0][0]), y: sy(h0) }, 0, nagib, `${nagib}°`); }
+  } else {
     const E0 = { x: sx(s0), y: sy(0) }, Rg = { x: sx(sm), y: sy(Hs) }, E1 = { x: sx(s1), y: sy(0) };
     pl([E0, Rg, E1], 'o', false);
     const dr = .2 * k2 / Math.cos(nagib * Math.PI / 180);                  // debljina krovne konstrukcije
@@ -246,7 +257,7 @@ export function crtez(d) {
   let lx = L0 + 4;
   o.push(`<rect class="p" x="${f(lx)}" y="${f(y - 2.6)}" width="5" height="3.4"/>`); tx(lx + 7, y, `panel ${PANEL.wp} W, ${Math.round(PANEL.l * 1000)} × ${Math.round(PANEL.w * 1000)} mm (broj = redni broj)`, { fs: 2.4, a: 'start' });
   lx = L0 + 112; ln({ x: lx, y: y - 1 }, { x: lx + 7, y: y - 1 }, 'h'); tx(lx + 9, y, 'linija presjeka', { fs: 2.4, a: 'start' });
-  lx = L0 + 150; ln({ x: lx, y: y - 1 }, { x: lx + 7, y: y - 1 }, 'o2'); tx(lx + 9, y, 'sljeme', { fs: 2.4, a: 'start' });
+  lx = L0 + 150; if (!ravan) { ln({ x: lx, y: y - 1 }, { x: lx + 7, y: y - 1 }, 'o2'); tx(lx + 9, y, 'sljeme', { fs: 2.4, a: 'start' }); }
   y += 5;
 
   /* ---------- sastavnica ---------- */
@@ -259,7 +270,7 @@ export function crtez(d) {
     [['Objekat', d.adresa || '–']],
     [['Sadržaj', 'Tlocrt krova i presjek A–A, raspored fotonaponskih panela']],
     [['Elektrana', `${d.n} × ${PANEL.wp} W = ${m2(d.kwp)} kWp`], ['Inverter', d.inv]],
-    [['Krov', `${d.pokrov === 'lim' ? 'lim' : 'crijep'}, ${Math.round(pov)} m² tlocrtno`], ['Nagib', `${nagib}°`]],
+    [['Krov', `${ravan ? 'ravan' : 'kosi'}, ${d.pokrov === 'lim' ? 'lim' : 'crijep'}, ${Math.round(pov)} m² tlocrtno`], ['Nagib', ravan ? `paneli ${nagib}°` : `${nagib}°`]],
     [['Paneli', `${d.n} na krovu${polozeno ? ' · položeno' : ' · uspravno'}`], ['Mjerilo', `1:${mj} / 1:${mj2} (A4)`]],
     [['Orijentacija', orij], ['Datum', `${danas.getDate()}. ${danas.getMonth() + 1}. ${danas.getFullYear()}.`]],
     [['Napomena', 'Idejni prikaz. Mjere su sa satelitskog snimka i provjeravaju se na terenu.']]

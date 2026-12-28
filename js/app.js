@@ -4,7 +4,8 @@ import { zgradeOkolo } from './vt.js';
 import { crtez } from './crtez.js';
 import { izracunaj, kapacitet, imaVisak, MJESECNO, POTROSACI } from './obracun.js';
 import { TABELA } from './pocetna-tabela.js';
-import { API, FIRMA } from './config.js';
+import { API } from './config.js';
+import { $, $$, esc, firma, api, javno, turnstile, upisiFirmu } from './veza.js';
 
 /* Cijene, paneli na lageru i podaci o firmi mijenjaju se u admin panelu (admin.html). */
 const CFG = { drzave: 'ba,rs,hr,me', cijenaStruje: 0.20 };
@@ -12,66 +13,27 @@ const CFG = { drzave: 'ba,rs,hr,me', cijenaStruje: 0.20 };
 main();
 
 function main() {
-  const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
   const body = document.body;
   const fmt = (v, d = 0) => { const s = Math.abs(v).toFixed(d); let [i, f] = s.split('.'); i = i.replace(/\B(?=(\d{3})+(?!\d))/g, '.'); return (v < 0 ? '-' : '') + i + (f && +f ? ',' + f.replace(/0+$/, '') : ''); };
   const KM = v => fmt(Math.round(v)) + ' KM';
-  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
   const MJ = ['jan', 'feb', 'mar', 'apr', 'maj', 'jun', 'jul', 'avg', 'sep', 'okt', 'nov', 'dec'];
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
 
-  const S = { adresa: '', ll: null, roof: null, swap: false, T: TABELA, F: FIRMA, pokrov: '', potrosaci: new Set(), racun: null, fajl: null, godisnje: 0, mjesecno: null, cijena: CFG.cijenaStruje, mode: 'pokri', step: 0, rez: null };
+  const S = { adresa: '', ll: null, roof: null, swap: false, T: TABELA, F: firma, pokrov: '', oblik: 'kosi', potrosaci: new Set(), racun: null, fajl: null, godisnje: 0, mjesecno: null, cijena: CFG.cijenaStruje, mode: 'pokri', step: 0, rez: null };
 
   /* ================= SERVER ================= */
-  const MEJL = () => S.F.email;
-  async function api(a, d = {}) {
-    if (!API) throw new Error(`Slanje još nije uključeno. Pišite nam na ${MEJL()}`);
-    let r;
-    try { r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a, ...d }) })).json(); }
-    catch (e) { throw new Error(`Nema veze sa serverom. Probajte ponovo ili nam pišite na ${MEJL()}`); }
-    if (!r.ok) throw new Error(r.greska || 'Nešto nije uspjelo. Probajte ponovo.');
-    return r;
-  }
   const slikaLogo = fetch('img/logo.png').then(r => r.blob()).then(b => new Promise(k => { const f = new FileReader(); f.onload = () => k(f.result); f.readAsDataURL(b); })).catch(() => '');
   let LOGO = ''; slikaLogo.then(v => { LOGO = v; if (S.step === 3 && S.rez) nacrtaj(S.rez); });
-  function oFirmi() {
-    const F = S.F;
-    $('#fAdresa').textContent = F.adresa; $('#fMail').textContent = F.email; $('#fMail').href = 'mailto:' + F.email;
-    if (F.opis) $('#fOpis').textContent = F.opis;
-    $('#dNaziv').textContent = F.naziv; $('#dPod').textContent = [F.adresa, F.email, F.jib && 'JIB ' + F.jib, F.pdv && 'PDV ' + F.pdv].filter(Boolean).join(' · ');
-    $$('[data-mejl]').forEach(a => { a.textContent = F.email; a.href = 'mailto:' + F.email; });
-  }
-  oFirmi();
-  const zvijezde = n => `<span class="zv" aria-label="Ocjena ${n} od 5">${'★'.repeat(n)}<i>${'★'.repeat(5 - n)}</i></span>`;
   (async () => {
     if (!API) return;
     try {
-      const j = await (await fetch(API + '?a=javno')).json(); if (!j.ok) return;
+      const j = await javno(); if (!j.ok) return;
+      turnstile(j.turnstile); upisiFirmu(j.firma);
       if (j.tabela && j.tabela.paneli.length) S.T = j.tabela;
-      S.F = { ...S.F, ...j.firma }; oFirmi();
-      if (j.recenzije.length) $('#recLista').innerHTML = j.recenzije.map(r => `<article>${zvijezde(r.ocjena)}<p>${esc(r.tekst)}</p><b>${esc(r.ime)}</b>${r.mjesto ? `<small>${esc(r.mjesto)}</small>` : ''}</article>`).join('');
-      if (j.projekti.length) {
-        $('#projLista').innerHTML = j.projekti.map(p => `<article data-id="${esc(p.id)}"><div class="ps">${p.slika ? '' : '<img src="img/logo.png" alt="" class="nema">'}</div><b>${esc(p.naziv)}</b><small>${esc([p.mjesto, p.kwp && String(p.kwp).replace('.', ',') + ' kWp'].filter(Boolean).join(' · '))}</small>${p.opis ? `<p>${esc(p.opis)}</p>` : ''}</article>`).join('');
-        // fotografije se učitavaju tek kad dođu na ekran
-        const io = new IntersectionObserver(es => es.forEach(async e => {
-          if (!e.isIntersecting) return; io.unobserve(e.target); const id = e.target.dataset.id, x = j.projekti.find(p => String(p.id) === id);
-          if (!x || !x.slika) return;
-          try { const r = await (await fetch(`${API}?a=slika&id=${encodeURIComponent(id)}`)).json(); if (r.ok && /^data:image\/(jpeg|png);base64,/.test(r.slika)) { const im = new Image(); im.alt = x.naziv; im.src = r.slika; e.target.querySelector('.ps').replaceChildren(im); } } catch (g) {}
-        }), { rootMargin: '300px' });
-        $$('#projLista article').forEach(a => io.observe(a));
-      }
       if (S.step === 1 && S.roof) racunajKrov(); if (S.step === 3) prikaziRezultat();
     } catch (e) { console.warn('Server se ne javlja, koristim zadnje poznate iznose.', e); }
   })();
-  $('#recForm').addEventListener('submit', async e => {
-    e.preventDefault(); const f = e.target, er = $('#recErr'), b = f.querySelector('button'), oc = f.querySelector('input[name=ocjena]:checked');
-    er.textContent = !oc ? 'Izaberite ocjenu.' : f.ime.value.trim().length < 2 ? 'Upišite ime.' : f.tekst.value.trim().length < 5 ? 'Napišite nekoliko riječi.' : '';
-    if (er.textContent) return;
-    b.disabled = true;
-    try { await api('recenzija', { ime: f.ime.value, mjesto: f.mjesto.value, tekst: f.tekst.value, ocjena: +oc.value, zamka: f.zamka.value }); f.innerHTML = '<h3>Hvala na recenziji!</h3><p class="muted">Objavićemo je čim je pregledamo.</p>'; }
-    catch (g) { er.textContent = g.message; b.disabled = false; }
-  });
 
   /* ================= UVOD ================= */
   const LINIJE = [
@@ -101,7 +63,8 @@ function main() {
     setTimeout(() => { if (matchMedia('(pointer:fine)').matches) $('#addr').focus(); }, 300);
   }
   $('#skip').addEventListener('click', pokaziStart);
-  uvod();
+  // uvod se vrti pri svakom otvaranju sajta; preskače se samo kad se vraćate sa druge stranice ovog sajta
+  if (location.hash === '#adresa') pokaziStart(); else uvod();
 
   /* ================= ADRESA ================= */
   async function trazi(q) {
@@ -266,17 +229,18 @@ function main() {
   /* ================= KROV ================= */
   function racunajKrov() {
     if (!S.roof) return;
-    const Q = uXY(S.roof), a = povrsina(Q), kap = kapacitet(S.T, Q, S.swap), r = kap ? kap.rk : rasporedKrov(Q, S.swap, { l: 2.3, w: 1.13 });
+    const Q = uXY(S.roof), a = povrsina(Q), ravan = S.oblik === 'ravan', kap = kapacitet(S.T, Q, S.swap, ravan), r = kap ? kap.rk : rasporedKrov(Q, S.swap, { l: 2.3, w: 1.13 }, ravan);
     S.kapKrov = kap ? kap.n : 0;
     const lica = r.lica.filter(l => l.p.length);
     $('#roofArea').textContent = fmt(a) + ' m²';
     $('#roofCap').textContent = S.kapKrov;
     $('#roofDir').textContent = lica.map(l => strana(l.az)).join(' i ') || '–';
-    $('#roofSurf').textContent = fmt(a / Math.cos(NAGIB * Math.PI / 180)) + ` m² (nagib ${NAGIB}°)`;
+    $('#roofSurf').textContent = ravan ? fmt(a) + ' m²' : fmt(a / Math.cos(NAGIB * Math.PI / 180)) + ` m² (nagib ${NAGIB}°)`;
+    $('#swapRow').hidden = ravan;
     tag('roof', `<i></i>Krov · ${fmt(a)} m²`);
     // sljeme kao isprekidana linija
-    if (lyr.ridge) map.removeLayer(lyr.ridge);
-    {
+    if (lyr.ridge) { map.removeLayer(lyr.ridge); lyr.ridge = null; }
+    if (!ravan) {
       const u = r.u, v = { x: -u.y, y: u.x }, V = Q.map(p => p.x * v.x + p.y * v.y), U = Q.map(p => p.x * u.x + p.y * u.y);
       const vm = (Math.min(...V) + Math.max(...V)) / 2, a0 = Math.min(...U) + .3, a1 = Math.max(...U) - .3;
       const pt = s => proj().ll({ x: u.x * s + v.x * vm, y: u.y * s + v.y * vm });
@@ -290,6 +254,7 @@ function main() {
     }
   }
   $$('input[name=pokrov]').forEach(r => r.addEventListener('change', () => { S.pokrov = r.value; $('#err').textContent = ''; }));
+  $$('input[name=oblik]').forEach(r => r.addEventListener('change', () => { S.oblik = r.value; $('#err').textContent = ''; racunajKrov(); }));
   function okreniSljeme(e) {
     if (e && e.originalEvent) L.DomEvent.stop(e.originalEvent);
     S.swap = !S.swap; racunajKrov();
@@ -367,7 +332,7 @@ function main() {
   }));
 
   /* ================= PRORAČUN ================= */
-  const ulaz = mode => ({ roof: uXY(S.roof), swap: S.swap, pokrov: S.pokrov, lat: S.ll.lat, godisnje: S.godisnje, cijena: S.cijena, mode });
+  const ulaz = mode => ({ roof: uXY(S.roof), swap: S.swap, ravan: S.oblik === 'ravan', pokrov: S.pokrov, lat: S.ll.lat, godisnje: S.godisnje, cijena: S.cijena, mode });
   function crtajPanele(R) {
     lyr.panels.clearLayers();
     const stil = { color: '#9fb2cf', weight: .6, fillColor: '#16243d', fillOpacity: .95, interactive: false };
@@ -619,7 +584,6 @@ function main() {
     if (S.step === 1) {
       if (!S.roof) { err.textContent = 'Označite svoj krov na snimku.'; return; }
       if (!S.pokrov) { err.textContent = 'Označite čime je krov pokriven.'; return; }
-      if (S.pokrov === 'drugo') { kontakt('Ravan krov ili drugi pokrivač', 'Za ravan krov ili krov koji nije pokriven crijepom ili limom cijena se dogovara posebno. Ostavite nam poruku i naći ćemo rješenje.'); return; }
       if (S.kapKrov < S.T.minPanela) { kontakt('Krov nema dovoljno mjesta', 'Na označeni krov ne stane dovoljno panela na južnoj, istočnoj ili zapadnoj strani. To ne znači da elektrana nije moguća. Ostavite nam poruku pa ćemo vidjeti drugo rješenje.'); return; }
       idiNa(2);
     } else if (S.step === 2) {
@@ -647,7 +611,7 @@ function main() {
     try {
       const f = S.fajl, sFajlom = f && f.size < 8e6 && /^(application\/pdf|image\/(jpeg|png))$/.test(f.type);
       const racun = sFajlom ? await uB64(f).catch(() => null) : null;
-      await api('ponuda', { ime, tel, email, adresa: S.adresa, dozvola: doz.value === 'da', napomena: $('#nap').value, ll: { lat: S.ll.lat, lng: S.ll.lng }, krov: S.roof.map(p => ({ lat: p.lat, lng: p.lng })), swap: S.swap, pokrov: S.pokrov, godisnje: S.godisnje, cijena: S.cijena, mode: S.mode, mjesecno: S.mjesecno, izRacuna: !!S.racun, potrosaci: [...S.potrosaci], racun, zamka: $('#zamka').value });
+      await api('ponuda', { ime, tel, email, adresa: S.adresa, dozvola: doz.value === 'da', napomena: $('#nap').value, ll: { lat: S.ll.lat, lng: S.ll.lng }, krov: S.roof.map(p => ({ lat: p.lat, lng: p.lng })), swap: S.swap, ravan: S.oblik === 'ravan', pokrov: S.pokrov, godisnje: S.godisnje, cijena: S.cijena, mode: S.mode, mjesecno: S.mjesecno, izRacuna: !!S.racun, potrosaci: [...S.potrosaci], racun, zamka: $('#zamka').value });
       $('#poNaslov').textContent = 'Ponuda je na vašem emailu';
       $('#poTxt').innerHTML = `Poslali smo je na <b>${esc(email)}</b>. Pregledajte je, i ako vam odgovara, u mejlu kliknite <b>„Potvrdi ponudu“</b>. Nakon potvrde ćemo vas kontaktirati u najkraćem mogućem roku. Ako mejla nema za nekoliko minuta, pogledajte neželjenu poštu.`;
       idiNa(5);

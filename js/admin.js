@@ -15,7 +15,7 @@ let D = null, C = null, kartica = 'cijene', proba = { n: 18, wp: 0, pokrov: 'cri
 
 function javi(t, lose) { const o = $('#obav'); o.textContent = t; o.className = 'obav on' + (lose ? ' lose' : ''); clearTimeout(javi.t); javi.t = setTimeout(() => { o.className = 'obav'; }, 3500); }
 async function api(a, d = {}) {
-  if (!API) throw new Error('Server još nije povezan. Upišite njegovu adresu u js/config.js.');
+  if (!API) throw new Error('Server još nije povezan. Pogledajte uputstvo.');
   let r; try { r = await (await fetch(API, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' }, body: JSON.stringify({ a, token, ...d }) })).json(); } catch (e) { throw new Error('Nema veze sa serverom. Probajte ponovo.'); }
   if (r.prijava) { zapamti(''); prikaziPrijavu(); }
   if (!r.ok) throw new Error(r.greska); return r;
@@ -105,7 +105,7 @@ addEventListener('beforeunload', e => { if (izmijenjeno()) e.preventDefault(); }
 function ponude() {
   $('#tijelo').innerHTML = `<h1>Ponude</h1><p class="muted">Sve ponude koje je sajt poslao kupcima. Na mejl vam stiže samo ona koju kupac potvrdi.</p>` + (D.ponude.map(o => `<article class="kar"><div class="gl"><b>${esc(o.k.ime)}</b><b>${f0(o.R.uk)} KM</b></div>
     <p class="m"><span class="zn ${o.status === 'potvrđena' ? 'ok' : ''}">${o.status === 'potvrđena' ? 'Potvrđena ' + dat(o.potvrdjeno) : 'Čeka potvrdu kupca'}</span> &nbsp;${esc(o.broj)} · ${dat(o.datum)}</p>
-    <p>${kr(+o.R.kwp.toFixed(2))} kWp, ${o.R.n} × ${o.R.wp} W, ${esc(o.pokrov)}. Dozvola: ${o.k.dozvola ? 'ima' : 'nema'}.</p>
+    <p>${kr(+o.R.kwp.toFixed(2))} kWp, ${o.R.n} × ${o.R.wp} W, ${esc(o.pokrov)}, ${o.oblik === 'ravan' ? 'ravan' : 'kosi'} krov. Dozvola: ${o.k.dozvola ? 'ima' : 'nema'}.</p>
     <p><a class="mejl" href="tel:${esc(o.k.tel.replace(/[^\d+]/g, ''))}">${esc(o.k.tel)}</a> · <a class="mejl" href="mailto:${esc(o.k.email)}">${esc(o.k.email)}</a> · <a class="mejl" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+o.ll.lat},${+o.ll.lng}&t=k">${esc(o.k.adresa)}</a></p>
     ${o.visak ? `<p>Višak ${f0(o.R.visak)} kWh godišnje: ${o.potrosaci.length ? esc(o.potrosaci.map(p => p.o).join(', ')) : 'kupac nije naveo potrošače'}.</p>` : ''}${o.k.napomena ? `<p>Napomena: ${esc(o.k.napomena)}</p>` : ''}
     <details><summary>Obračun po stavkama</summary><table class="tb"><tbody>${o.obracun.st.map(s => `<tr><td>${esc(s.o)}</td><td>${f2(s.i)}</td></tr>`).join('')}<tr><td>Bez PDV-a</td><td class="sa">${f2(o.obracun.neto)}</td></tr></tbody></table></details>

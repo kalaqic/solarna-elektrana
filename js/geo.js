@@ -92,15 +92,25 @@ function mreza(P, u, n, dubina, razmak, margina, w) {
     for (let k = 0; k < kol; k++) {
       const a = start + k * (w + g), b = a + w;
       const C = [[a, vLo], [b, vLo], [b, vHi], [a, vHi]].map(([s, t]) => ({ x: u.x * s + n.x * t, y: u.y * s + n.y * t }));
-      if (C.every(c => unutra(c, P) && udaljenostDoIvice(c, P) >= margina - .05)) red.push({ C, r, d: Math.abs((a + b) / 2 - sred) });
+      if (C.every(c => unutra(c, P) && udaljenostDoIvice(c, P) >= margina - .05)) red.push({ C, r, d: Math.round(Math.abs((a + b) / 2 - sred) * 1e6) });
     }
     red.sort((x, y) => x.d - y.d); out.push(...red);
   }
   return out;
 }
 
+/* ravan krov: redovi preko cijelog krova uz ivicu zgrade, paneli podignuti na 15° i okrenuti na stranu bližu jugu */
+export const NAGIB_RAVAN = 15;
+function rasporedRavan(Q, panel) {
+  const ivice = Q.map((p, i) => sub(Q[(i + 1) % 4], p)), a = norm(ivice[ivice.map(len).reduce((b, l, i, x) => l > x[b] ? i : b, 0)]);
+  const n = [{ x: -a.y, y: a.x }, { x: a.y, y: -a.x }, a, { x: -a.x, y: -a.y }].reduce((b, o) => odstupanje(azimut(o)) < odstupanje(azimut(b)) - 1e-9 ? o : b);
+  const u = { x: -n.y, y: n.x }, c = Math.cos(NAGIB_RAVAN * Math.PI / 180), az = azimut(n);
+  const A = mreza(Q, u, n, panel.l * c, panel.l * c + .75, .6, panel.w), B = mreza(Q, u, n, panel.w * c, panel.w * c + .5, .6, panel.l), lezece = B.length > A.length;
+  return { lica: [{ n, az, dev: odstupanje(az), p: lezece ? B : A, lezece, sjever: false }], nagib: NAGIB_RAVAN, u, ravan: true };
+}
 /* Q: 4 ugla krova u metrima, panel: { l, w } */
-export function rasporedKrov(Q, zamijeni, panel) {
+export function rasporedKrov(Q, zamijeni, panel, ravan) {
+  if (ravan) return rasporedRavan(Q, panel);
   const ivice = Q.map((p, i) => sub(Q[(i + 1) % 4], p));
   let iL = ivice.map(len).reduce((b, l, i, a) => l > a[b] ? i : b, 0);
   if (zamijeni) iL = (iL + 1) % 4;

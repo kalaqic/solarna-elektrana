@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="bs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>Recenzije – TS Natural Energy</title>
+<link rel="icon" type="image/png" href="img/ikona.png">
+<link rel="apple-touch-icon" href="img/ikona.png">
+<meta name="description" content="Iskustva kupaca sa TS Natural Energy. Ostavite svoju recenziju.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body class="str">
+  <img class="vodeni" src="img/logo.png" alt="" aria-hidden="true">
+  <header class="vrh" id="vrh">
+    <nav aria-label="Glavni meni"><a href="./#adresa">Početna</a><a href="ofirmi.html">O firmi</a><a href="projekti.html">Projekti</a><a href="recenzije.html" aria-current="page">Recenzije</a></nav>
+  </header>
+  <main class="blok">
+      <h1>Recenzije</h1>
+      <div class="rec" id="recLista"><p class="muted">Još nema recenzija. Budite prvi.</p></div>
+      <form class="recForm" id="recForm" novalidate>
+        <h3>Ostavite recenziju</h3>
+        <div class="zvj" id="zvj" role="radiogroup" aria-label="Ocjena">
+          <label><input type="radio" name="ocjena" value="1"><span>★</span><em>1</em></label><label><input type="radio" name="ocjena" value="2"><span>★</span><em>2</em></label><label><input type="radio" name="ocjena" value="3"><span>★</span><em>3</em></label><label><input type="radio" name="ocjena" value="4"><span>★</span><em>4</em></label><label><input type="radio" name="ocjena" value="5"><span>★</span><em>5</em></label>
+        </div>
+        <div class="two">
+          <label class="fld"><span>Ime</span><input type="text" name="ime" maxlength="60" autocomplete="name"></label>
+          <label class="fld"><span>Mjesto <small>nije obavezno</small></span><input type="text" name="mjesto" maxlength="60"></label>
+        </div>
+        <label class="fld"><span>Vaše iskustvo</span><textarea name="tekst" rows="3" maxlength="600"></textarea></label>
+        <input type="text" name="zamka" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
+        <div class="cf" data-cf="recenzija"></div>
+        <p class="err" id="recErr"></p>
+        <button type="submit" class="btn">Pošalji recenziju</button>
+        <p class="fine">Recenzija se objavljuje nakon što je pregledamo.</p>
+      </form>
+  </main>
+  <footer class="dno" id="dno"></footer>
+<script type="module" src="js/stranica.js"></script>
+</body>
+</html>

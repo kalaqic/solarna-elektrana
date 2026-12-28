@@ -18,10 +18,10 @@
 
 <!-- ============ UVOD + ADRESA ============ -->
 <section id="intro" class="intro">
+  <img class="vodeni" src="img/logo.png" alt="" aria-hidden="true">
   <button type="button" class="skip" id="skip">Preskoči</button>
   <header class="vrh" id="vrh">
-    <a class="znak" href="#pocetak"><img src="img/logo.png" width="42" height="42" alt=""><b>TS Natural Energy</b></a>
-    <nav><a href="#ofirmi">O firmi</a><a href="#projekti">Projekti</a><a href="#recenzije">Recenzije</a></nav>
+    <nav aria-label="Glavni meni"><a href="./#adresa" aria-current="page">Početna</a><a href="ofirmi.html">O firmi</a><a href="projekti.html">Projekti</a><a href="recenzije.html">Recenzije</a></nav>
   </header>
   <div class="intro-in" id="pocetak">
     <div class="lines" id="lines" aria-live="polite"></div>
@@ -42,40 +42,7 @@
     </div>
   </div>
 
-  <div class="ofirmi" id="ispod">
-    <section class="blok" id="ofirmi">
-      <h2>O firmi</h2>
-      <p class="opis" id="fOpis">TS Natural Energy je firma iz Gradiške koja projektuje i postavlja solarne elektrane na krovovima. Radimo cijeli posao: od idejnog projekta i papirologije, preko konstrukcije i montaže, do mjernog mjesta i puštanja u rad.</p>
-      <ul class="rows">
-        <li><span>Adresa</span><b id="fAdresa"></b></li>
-        <li><span>Email</span><b><a id="fMail"></a></b></li>
-      </ul>
-    </section>
-    <section class="blok" id="projekti">
-      <h2>Prošli projekti</h2>
-      <div class="proj" id="projLista"><p class="muted">Fotografije naših elektrana uskoro.</p></div>
-    </section>
-    <section class="blok" id="recenzije">
-      <h2>Recenzije</h2>
-      <div class="rec" id="recLista"><p class="muted">Još nema recenzija. Budite prvi.</p></div>
-      <form class="recForm" id="recForm" novalidate>
-        <h3>Ostavite recenziju</h3>
-        <div class="zvj" id="zvj" role="radiogroup" aria-label="Ocjena">
-          <label><input type="radio" name="ocjena" value="1"><span>★</span><em>1</em></label><label><input type="radio" name="ocjena" value="2"><span>★</span><em>2</em></label><label><input type="radio" name="ocjena" value="3"><span>★</span><em>3</em></label><label><input type="radio" name="ocjena" value="4"><span>★</span><em>4</em></label><label><input type="radio" name="ocjena" value="5"><span>★</span><em>5</em></label>
-        </div>
-        <div class="two">
-          <label class="fld"><span>Ime</span><input type="text" name="ime" maxlength="60" autocomplete="name"></label>
-          <label class="fld"><span>Mjesto <small>nije obavezno</small></span><input type="text" name="mjesto" maxlength="60"></label>
-        </div>
-        <label class="fld"><span>Vaše iskustvo</span><textarea name="tekst" rows="3" maxlength="600"></textarea></label>
-        <input type="text" name="zamka" class="hp" tabindex="-1" autocomplete="off" aria-hidden="true">
-        <p class="err" id="recErr"></p>
-        <button type="submit" class="btn">Pošalji recenziju</button>
-        <p class="fine">Recenzija se objavljuje nakon što je pregledamo.</p>
-      </form>
-    </section>
-    <footer class="dno"><img src="img/logo.png" width="56" height="56" alt=""><p><b id="dNaziv"></b><br><span id="dPod"></span></p></footer>
-  </div>
+  <footer class="dno" id="dno"></footer>
 </section>
 
 <!-- ============ APLIKACIJA ============ -->
@@ -107,7 +74,7 @@
         <section class="step" data-s="1">
           <div class="head">
             <div><p class="label">Krov</p><p class="big" id="roofArea">– m²</p></div>
-            <div class="right"><p class="label">Stane panela</p><p class="mid" id="roofCap">–</p></div>
+            <div class="right" id="capBox"><p class="label">Stane panela</p><p class="mid" id="roofCap">–</p></div>
           </div>
           <p class="note" id="roofNote">Povucite bijele krugove na uglove svog krova. Ako nije označena vaša kuća, dodirnite je na snimku.</p>
 
@@ -115,11 +82,16 @@
           <div class="seg" role="radiogroup" aria-label="Krovni pokrivač">
             <label><input type="radio" name="pokrov" value="crijep"><span>Crijep</span></label>
             <label><input type="radio" name="pokrov" value="lim"><span>Lim</span></label>
-            <label><input type="radio" name="pokrov" value="drugo"><span>Ravan / drugo</span></label>
+          </div>
+
+          <p class="label sp">Kakav je oblik krova?</p>
+          <div class="seg" role="radiogroup" aria-label="Oblik krova">
+            <label><input type="radio" name="oblik" value="kosi" checked><span>Kosi</span></label>
+            <label><input type="radio" name="oblik" value="ravan"><span>Ravan</span></label>
           </div>
 
           <ul class="rows">
-            <li><span>Paneli idu na stranu</span><b id="roofDir">–</b></li>
+            <li id="dirRow"><span>Paneli idu na stranu</span><b id="roofDir">–</b></li>
             <li id="swapRow"><span>Sljeme krova <small class="hintsm">ili dodirnite isprekidanu liniju na snimku</small></span><button type="button" class="link sm" id="swap">Okreni</button></li>
             <li><span>Površina krova</span><b id="roofSurf">–</b></li>
           </ul>
@@ -246,6 +218,7 @@
           <label class="fld"><span>Email <small>na njega šaljemo ponudu</small></span><input type="email" id="email" maxlength="120" autocomplete="email"></label>
           <label class="fld"><span>Telefon</span><input type="tel" id="tel" maxlength="30" autocomplete="tel" placeholder="06x xxx xxx"></label>
           <label class="fld"><span>Napomena <small>nije obavezno</small></span><textarea id="nap" rows="3" maxlength="1000"></textarea></label>
+          <div class="cf" data-cf="ponuda"></div>
           <p class="fine">Podatke i račun koristimo samo za izradu ponude i dogovor s vama.</p>
         </section>
 
@@ -257,6 +230,7 @@
             <label class="fld"><span>Ime i prezime</span><input type="text" id="koIme" maxlength="80" autocomplete="name"></label>
             <label class="fld"><span>Email</span><input type="email" id="koEmail" maxlength="120" autocomplete="email"></label>
             <label class="fld"><span>Poruka</span><textarea id="koPoruka" rows="4" maxlength="2000"></textarea></label>
+            <div class="cf" data-cf="kontakt"></div>
           </div>
           <p class="note">Možete nam i direktno pisati na <a class="mejl" data-mejl></a></p>
         </section>
