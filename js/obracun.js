@@ -5,16 +5,8 @@ import { obracunskiKw } from './cijene.js';
 export const MJESECNO = [.035, .05, .085, .105, .12, .125, .135, .12, .09, .065, .04, .03];
 export const prinos = lat => Math.max(1150, Math.min(1450, 1350 - 40 * (lat - 43)));
 
-/* na šta višak struje može da ode; kWh godišnje su okvirne vrijednosti */
-export const POTROSACI = [
-  { id: 'auto', o: 'Punjač za električni auto', m: 'oko 15.000 km godišnje', kwh: 2700 },
-  { id: 'pumpa', o: 'Toplotna pumpa za grijanje', m: 'kuća oko 120 m²', kwh: 4000 },
-  { id: 'bojler', o: 'Električni bojler', m: 'topla voda za porodicu', kwh: 2000 },
-  { id: 'klima', o: 'Klima uređaji', m: 'dva uređaja, ljeti i u prelaznim mjesecima', kwh: 1000 },
-  { id: 'bazen', o: 'Bazen', m: 'pumpa i filter tokom sezone', kwh: 1500 },
-  { id: 'kotao', o: 'Električno podno grijanje', m: 'dvije do tri prostorije', kwh: 3000 },
-  { id: 'radionica', o: 'Radionica, hladnjača ili mašine', m: 'mali kućni posao', kwh: 2500 }
-];
+/* elektrana smije davati najviše 30% više struje nego što se troši */
+export const NAJVISE = 1.3;
 
 /* koliko panela staje na krov, za format s kojim se dobija najviše snage */
 export function kapacitet(T, roof, swap, ravan) {
@@ -48,12 +40,15 @@ function zaPanel(T, u, p) {
   const nMax = p.crijep.length - 1, dost = Math.min(kand.length, nMax), E = u.godisnje;
   let nPrag = 0; while (nPrag < nMax && obracunskiKw((nPrag + 1) * kWp1) <= T.granica + 1e-9) nPrag++;
   const suma = n => kand.slice(0, n).reduce((s, k) => s + k.e, 0);
-  let n = dost, prag = false;
-  if (u.mode !== 'max') { let s = 0; n = 0; while (n < dost && s < E) s += kand[n++].e; n = Math.max(Math.min(T.minPanela, dost), n); }
+  let n = 0, s = 0, prag = false;
+  while (n < dost && s < E) s += kand[n++].e;                                               // pokrij potrošnju
+  if (u.mode === 'max') while (n < dost && s + kand[n].e <= E * NAJVISE) s += kand[n++].e;   // pa još, do 30% preko nje
+  n = Math.max(Math.min(T.minPanela, dost), n);
+  const granica30 = u.mode === 'max' && n < dost;
   // preko praga (10,5 kW) cijena skače zbog projekta i ormara: zbog par panela viška se ne isplati prelaziti
   if (n > nPrag && nPrag > 0 && (u.mode === 'max' ? n * kWp1 < T.granica * 1.2 : suma(nPrag) >= .9 * E)) { n = nPrag; prag = true; }
   const sel = kand.slice(0, n), kwp = n * kWp1;
-  return { panel: { wp: p.wp, l: p.l, w: p.w }, rk, kand, sel, n, kwp, prod: suma(n), kapE: suma(dost), uk: n ? p[u.pokrov === 'lim' ? 'lim' : 'crijep'][n] : 0, inv: T.inverteri[p.inv[n]], prag, ograniceno: kand.length > nMax && n === nMax };
+  return { panel: { wp: p.wp, l: p.l, w: p.w }, rk, kand, sel, n, kwp, prod: suma(n), kapE: suma(dost), uk: n ? p[u.pokrov === 'lim' ? 'lim' : 'crijep'][n] : 0, inv: T.inverteri[p.inv[n]], prag, granica30 };
 }
 function ekonomija(T, u, r) {
   const E = u.godisnje, vlastito = Math.min(r.prod, E), visak = Math.max(0, r.prod - E);
@@ -71,5 +66,3 @@ function ekonomija(T, u, r) {
   }
   return { ...r, E, visak, usteda, prodaja, pokriva: E ? r.prod / E : 0, godine, povrat, neto: r.uk / (1 + T.pdv / 100) };
 }
-/* višak koji treba opravdati: sve preko 10% iznad potrošnje */
-export const imaVisak = R => R.n > 0 && R.prod > R.E * 1.1;

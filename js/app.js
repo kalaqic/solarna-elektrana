@@ -2,10 +2,10 @@ import { projekcija, povrsina, unutra, pravougaonik, rasporedKrov, strana, NAGIB
 import { procitajRacun } from './bill.js';
 import { zgradeOkolo } from './vt.js';
 import { crtez } from './crtez.js';
-import { izracunaj, kapacitet, imaVisak, MJESECNO, POTROSACI } from './obracun.js';
+import { izracunaj, kapacitet, MJESECNO } from './obracun.js';
 import { TABELA } from './pocetna-tabela.js';
 import { API } from './config.js';
-import { $, $$, esc, firma, api, javno, turnstile, upisiFirmu } from './veza.js';
+import { $, $$, esc, firma, api, javno, turnstile, upisiFirmu, pokaziMejl } from './veza.js';
 
 /* Cijene, paneli na lageru i podaci o firmi mijenjaju se u admin panelu (admin.html). */
 const CFG = { drzave: 'ba,rs,hr,me', cijenaStruje: 0.20 };
@@ -20,7 +20,7 @@ function main() {
   const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const wait = ms => new Promise(r => setTimeout(r, reduced ? 0 : ms));
 
-  const S = { adresa: '', ll: null, roof: null, swap: false, T: TABELA, F: firma, pokrov: '', oblik: 'kosi', potrosaci: new Set(), racun: null, fajl: null, godisnje: 0, mjesecno: null, cijena: CFG.cijenaStruje, mode: 'pokri', step: 0, rez: null };
+  const S = { adresa: '', ll: null, roof: null, swap: false, T: TABELA, F: firma, pokrov: '', oblik: 'kosi', racun: null, fajl: null, godisnje: 0, mjesecno: null, cijena: CFG.cijenaStruje, mode: 'pokri', step: 0, rez: null };
 
   /* ================= SERVER ================= */
   const slikaLogo = fetch('img/logo.png').then(r => r.blob()).then(b => new Promise(k => { const f = new FileReader(); f.onload = () => k(f.result); f.readAsDataURL(b); })).catch(() => '');
@@ -354,12 +354,12 @@ function main() {
     $('#cov').textContent = Math.min(pct, 999) + '%';
     $('#cov').className = 'mid ' + (pct >= 95 ? 'ok' : 'warn');
     const gr = fmt(S.T.granica, 1) + ' kW';
-    let nota = S.mode === 'max' ? (R.prag ? `Elektrana je zadržana na ${gr}. Za jaču treba projekat i elektro ormar, pa se nekoliko dodatnih panela ne isplati.` : 'Iskorišten je sav odgovarajući prostor na krovu.')
+    let nota = S.mode === 'max' ? (R.prag ? `Elektrana je zadržana na ${gr}. Za jaču treba projekat i elektro ormar, pa se nekoliko dodatnih panela ne isplati.` : R.granica30 ? `Elektrana daje ${pct - 100}% više struje nego što trošite.` : `Iskorišten je sav odgovarajući prostor na krovu, što pokriva ${pct}% potrošnje.`)
       : pct < 95 ? (R.prag ? `Elektrana je zadržana na ${gr} i pokriva ${pct}% potrošnje. Za jaču treba projekat i elektro ormar, pa se zbog razlike ne isplati.`
         : `Na krov ${stane(R.kand.length)} ${R.kand.length} ${panela(R.kand.length)}, što pokriva ${pct}% vaše potrošnje.`)
       : 'Elektrana pravljena tačno po vašoj potrošnji.';
     $('#sysNote').textContent = nota;
-    prikaziVisak(R);
+    $('#vise').hidden = !(S.mode === 'max' && R.granica30 && !R.prag);
     $('#rPan').textContent = `${R.n} × ${R.panel.wp} W`;
     $('#rInv').textContent = R.inv.naziv;
     $('#rProd').textContent = fmt(R.prod) + ' kWh';
@@ -377,19 +377,7 @@ function main() {
     nacrtaj(R);
   }
   const stane = n => n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14) ? 'stanu' : 'stane';
-  /* višak: šta kupac ima ili planira, da se vidi koliko je viška opravdano */
-  function prikaziVisak(R) {
-    const v = imaVisak(R); $('#visak').hidden = !v; if (!v) return;
-    $('#visakTxt').textContent = `Ova elektrana daje oko ${fmt(R.visak)} kWh godišnje više nego što trošite. Ta struja ne može stajati neiskorištena, pa trebate imati potrošače koji će je zaista trošiti.`;
-    $('#visakLista').innerHTML = POTROSACI.map(p => `<label class="vk"><input type="checkbox" value="${p.id}"${S.potrosaci.has(p.id) ? ' checked' : ''}><span>${esc(p.o)}<small>${esc(p.m)}</small></span><em>~${fmt(p.kwh)} kWh</em></label>`).join('');
-    stanjeViska(R);
-  }
-  function stanjeViska(R) {
-    const z = POTROSACI.filter(p => S.potrosaci.has(p.id)).reduce((s, p) => s + p.kwh, 0), q = Math.min(1, z / R.visak);
-    $('#visakTraka').style.width = q * 100 + '%'; $('#visakTraka').className = q >= .9 ? 'ok' : '';
-    $('#visakStanje').textContent = !z ? 'Označite samo ono što stvarno imate ili ćete ugraditi.' : q >= .9 ? 'Višak je opravdan ovim potrošačima.' : `Opravdano oko ${fmt(z)} od ${fmt(R.visak)} kWh. Za ostatak je bolje uzeti manju elektranu.`;
-  }
-  $('#visakLista').addEventListener('change', e => { e.target.checked ? S.potrosaci.add(e.target.value) : S.potrosaci.delete(e.target.value); stanjeViska(S.rez); });
+  $('#treba').addEventListener('click', () => kontakt('Treba jača elektrana', `Trenutni proračun je ${fmt(S.rez.kwp, 1)} kWp. Napišite nam koliko jaču elektranu trebate i za šta, pa ćemo se dogovoriti.`));
   function panela(n) { const j = n % 10, d = n % 100; return j === 1 && d !== 11 ? 'panel' : 'panela'; }
 
   /* ================= 25 GODINA ================= */
@@ -494,7 +482,7 @@ function main() {
   function nacrtaj(R) {
     crtezSvg = crtez({
       roof: uXY(S.roof), rk: R.rk, panel: R.panel, pokrov: S.pokrov, paneli: R.sel.map(k => ({ C: k.C, li: k.li, r: k.r })),
-      adresa: S.adresa, n: R.n, kwp: R.kwp, inv: R.inv.naziv, firma: { naziv: S.F.naziv, adresa: S.F.adresa, email: S.F.email, logo: LOGO }
+      adresa: S.adresa, n: R.n, kwp: R.kwp, inv: R.inv.naziv, firma: { naziv: S.F.naziv, adresa: S.F.adresa, logo: LOGO }
     });
     $('#crtez').innerHTML = crtezSvg;
     $('#crtezBlok').hidden = !R.n;
@@ -611,7 +599,7 @@ function main() {
     try {
       const f = S.fajl, sFajlom = f && f.size < 8e6 && /^(application\/pdf|image\/(jpeg|png))$/.test(f.type);
       const racun = sFajlom ? await uB64(f).catch(() => null) : null;
-      await api('ponuda', { ime, tel, email, adresa: S.adresa, dozvola: doz.value === 'da', napomena: $('#nap').value, ll: { lat: S.ll.lat, lng: S.ll.lng }, krov: S.roof.map(p => ({ lat: p.lat, lng: p.lng })), swap: S.swap, ravan: S.oblik === 'ravan', pokrov: S.pokrov, godisnje: S.godisnje, cijena: S.cijena, mode: S.mode, mjesecno: S.mjesecno, izRacuna: !!S.racun, potrosaci: [...S.potrosaci], racun, zamka: $('#zamka').value });
+      await api('ponuda', { ime, tel, email, adresa: S.adresa, dozvola: doz.value === 'da', napomena: $('#nap').value, ll: { lat: S.ll.lat, lng: S.ll.lng }, krov: S.roof.map(p => ({ lat: p.lat, lng: p.lng })), swap: S.swap, ravan: S.oblik === 'ravan', pokrov: S.pokrov, godisnje: S.godisnje, cijena: S.cijena, mode: S.mode, mjesecno: S.mjesecno, izRacuna: !!S.racun, racun, zamka: $('#zamka').value });
       $('#poNaslov').textContent = 'Ponuda je na vašem emailu';
       $('#poTxt').innerHTML = `Poslali smo je na <b>${esc(email)}</b>. Pregledajte je, i ako vam odgovara, u mejlu kliknite <b>„Potvrdi ponudu“</b>. Nakon potvrde ćemo vas kontaktirati u najkraćem mogućem roku. Ako mejla nema za nekoliko minuta, pogledajte neželjenu poštu.`;
       idiNa(5);
@@ -619,7 +607,7 @@ function main() {
     salje = false; $('#salje').hidden = true;
   }
   let razlog = '';
-  function kontakt(r, tekst) { razlog = r; $('#koTxt').textContent = tekst; idiNa(6); }
+  function kontakt(r, tekst) { razlog = r; $('#koTxt').textContent = tekst; pokaziMejl(); idiNa(6); }
   async function posaljiKontakt() {
     const err = $('#err'), ime = $('#koIme').value.trim(), email = $('#koEmail').value.trim();
     if (salje) return;

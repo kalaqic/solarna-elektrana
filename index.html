@@ -139,7 +139,7 @@
         <section class="step" data-s="3" hidden>
           <div class="seg" id="modeSeg" role="radiogroup" aria-label="Veličina elektrane">
             <label><input type="radio" name="mode" value="pokri" checked><span>Pokrij potrošnju</span></label>
-            <label><input type="radio" name="mode" value="max"><span>Sav prostor</span></label>
+            <label><input type="radio" name="mode" value="max"><span>30% više</span></label>
           </div>
           <div class="head">
             <div><p class="label">Snaga elektrane</p><p class="big" id="kwp">–</p></div>
@@ -147,13 +147,9 @@
           </div>
           <p class="note" id="sysNote"></p>
 
-          <div class="visak" id="visak" hidden>
-            <p class="vn"><b>Višak struje morate opravdati</b></p>
-            <p id="visakTxt"></p>
-            <p class="vp">Šta od ovoga imate ili planirate?</p>
-            <div id="visakLista"></div>
-            <div class="vm"><i id="visakTraka"></i></div>
-            <p class="vs" id="visakStanje"></p>
+          <div class="vise" id="vise" hidden>
+            <p><b>Više od 30% preko potrošnje ne može.</b> Toliki višak struje ne može se opravdati, pa elektranu ne računamo veću od ovoga. Ako vam treba jača, kontaktirajte nas.</p>
+            <button type="button" class="link sm" id="treba">Treba mi jača elektrana</button>
           </div>
 
           <ul class="rows">

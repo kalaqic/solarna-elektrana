@@ -107,7 +107,7 @@ function ponude() {
     <p class="m"><span class="zn ${o.status === 'potvrđena' ? 'ok' : ''}">${o.status === 'potvrđena' ? 'Potvrđena ' + dat(o.potvrdjeno) : 'Čeka potvrdu kupca'}</span> &nbsp;${esc(o.broj)} · ${dat(o.datum)}</p>
     <p>${kr(+o.R.kwp.toFixed(2))} kWp, ${o.R.n} × ${o.R.wp} W, ${esc(o.pokrov)}, ${o.oblik === 'ravan' ? 'ravan' : 'kosi'} krov. Dozvola: ${o.k.dozvola ? 'ima' : 'nema'}.</p>
     <p><a class="mejl" href="tel:${esc(o.k.tel.replace(/[^\d+]/g, ''))}">${esc(o.k.tel)}</a> · <a class="mejl" href="mailto:${esc(o.k.email)}">${esc(o.k.email)}</a> · <a class="mejl" target="_blank" rel="noopener" href="https://www.google.com/maps?q=${+o.ll.lat},${+o.ll.lng}&t=k">${esc(o.k.adresa)}</a></p>
-    ${o.visak ? `<p>Višak ${f0(o.R.visak)} kWh godišnje: ${o.potrosaci.length ? esc(o.potrosaci.map(p => p.o).join(', ')) : 'kupac nije naveo potrošače'}.</p>` : ''}${o.k.napomena ? `<p>Napomena: ${esc(o.k.napomena)}</p>` : ''}
+    ${o.k.napomena ? `<p>Napomena: ${esc(o.k.napomena)}</p>` : ''}
     <details><summary>Obračun po stavkama</summary><table class="tb"><tbody>${o.obracun.st.map(s => `<tr><td>${esc(s.o)}</td><td>${f2(s.i)}</td></tr>`).join('')}<tr><td>Bez PDV-a</td><td class="sa">${f2(o.obracun.neto)}</td></tr></tbody></table></details>
     ${o.pdf ? `<div class="dg"><button class="btn ghost" data-pdf="${esc(o.broj)}">Preuzmi PDF</button></div>` : ''}</article>`).join('') || '<p class="muted" style="margin-top:24px">Još nema ponuda.</p>');
 }

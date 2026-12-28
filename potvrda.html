@@ -19,7 +19,7 @@
   <div id="sadrzaj"><div class="reading"><span class="spin"></span>Otvaram ponudu…</div></div>
 </main>
 <script type="module">
-import { API, FIRMA } from './js/config.js';
+import { API } from './js/config.js';
 const q = new URLSearchParams(location.search), D = document.getElementById('sadrzaj');
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const br = (v, d = 0) => { let [i, f] = (Math.abs(v) + 1e-9).toFixed(d).split('.'); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (f && +f ? ',' + f.replace(/0+$/, '') : ''); };
@@ -35,7 +35,7 @@ const hvala = o => { D.innerHTML = `<div class="sent"><div class="badge"><svg wi
       <p class="err" id="err" style="margin-top:14px"></p><button class="btn full" id="da">Potvrđujem ponudu</button>`;
     const b = document.getElementById('da');
     b.onclick = async () => { b.disabled = true; b.textContent = 'Šaljem potvrdu…'; try { hvala(await api('potvrdi')); } catch (e) { document.getElementById('err').textContent = e.nas ? e.message : nema; b.disabled = false; b.textContent = 'Potvrđujem ponudu'; } };
-  } catch (e) { D.innerHTML = `<h1>Ponuda se ne može otvoriti</h1><p class="muted" style="margin-top:12px">${esc(e.nas ? e.message : nema)}</p><p class="muted">Pišite nam na <a class="mejl" href="mailto:${FIRMA.email}">${FIRMA.email}</a></p>`; }
+  } catch (e) { D.innerHTML = `<h1>Ponuda se ne može otvoriti</h1><p class="muted" style="margin-top:12px">${esc(e.nas ? e.message : nema)}</p><p class="muted">Ako se ponovi, odgovorite na mejl u kojem ste dobili ponudu.</p>`; }
 })();
 </script>
 </body>
