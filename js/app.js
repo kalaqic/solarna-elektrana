@@ -330,7 +330,7 @@ function main() {
     $('#manual').hidden = true; $('#manualBtn').hidden = false; $(ulaz).value = '';
     const jos = () => S.fajl === f;   // u međuvremenu je izabran drugi fajl
     const sSlike = async x => {
-      $('#readTxt').textContent = 'Čitam sliku računa. Traje do pola minute…';
+      $('#readTxt').textContent = 'Čitam sliku računa. Traje oko pola minute…';
       const { procitajSliku } = await import('./slika.js'); return procitajSliku(x);
     };
     try {

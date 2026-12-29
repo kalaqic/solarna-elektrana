@@ -1,6 +1,7 @@
 /* Čitanje uslikanog (ili skeniranog) računa: tekst čita Tesseract u pregledniku, slika se pri čitanju nikuda ne šalje.
    Vraća isti oblik kao procitajRacun u bill.js. */
 import { broj, zavrsi } from './bill.js';
+import { procitajCifre } from './cifre.js';
 
 const T = 'https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/';
 let radnik = null;
@@ -40,6 +41,13 @@ async function citaj(c, psm, opcije = {}) {
   return W;
 }
 
+/* svjetlina u bilo kojoj tački slike */
+function siva(c) {
+  const w = c.width || c.naturalWidth, h = c.height || c.naturalHeight; let k = c; if (!c.getContext) { k = platno(w, h); k.getContext('2d').drawImage(c, 0, 0); }
+  const d = k.getContext('2d').getImageData(0, 0, w, h).data, S = new Uint8Array(w * h); for (let i = 0; i < S.length; i++) S[i] = (d[i * 4] * 77 + d[i * 4 + 1] * 150 + d[i * 4 + 2] * 29) >> 8;
+  return (x, y) => { x -= .5; y -= .5; x = x < 0 ? 0 : x > w - 1.01 ? w - 1.01 : x; y = y < 0 ? 0 : y > h - 1.01 ? h - 1.01 : y; const i = x | 0, j = y | 0, a = x - i, b = y - j, t = j * w + i; return (S[t] * (1 - a) + S[t + 1] * a) * (1 - b) + (S[t + w] * (1 - a) + S[t + w + 1] * a) * b; };
+}
+
 /* riječi u redove, i kad je papir uslikan ukoso: red se prati od riječi do riječi */
 function redovi(W) {
   const L = W.slice().sort((a, b) => a.x0 - b.x0), R = [];
@@ -60,7 +68,7 @@ const ISTO = { 'А': 'A', 'В': 'B', 'С': 'C', 'Е': 'E', 'Н': 'H', 'К': 'K',
 const svedi = s => s.toUpperCase().replace(/[^A-ZА-ЯЈЉЊЂЋЏ0-9]/g, '').replace(/./g, z => ISTO[z] || z);
 const MJ = {}; [['ЈАН', 'JAN'], ['ФЕБ', 'FEB'], ['МАР', 'MAR'], ['АПР', 'APR'], ['МАЈ', 'MAJ'], ['ЈУН', 'JUN'], ['ЈУЛ', 'JUL'], ['АВГ', 'AVG', 'AUG'], ['СЕП', 'SEP'], ['ОКТ', 'OKT'], ['НОВ', 'NOV'], ['ДЕЦ', 'DEC']].forEach((L, i) => L.forEach(s => { MJ[svedi(s)] = i; }));
 
-async function grafikon(P, W) {
+async function grafikon(P, W, puna) {   // puna: ista slika u punoj veličini { c, q }, q = koliko je puta veća od P
   // red sa oznakama mjeseci: bar 4 oznake na jednakom razmaku
   const blizu = s => { if (s.length < 2 || s.length > 4) return []; const o = new Set(); for (const k in MJ) { if (s === k) return [MJ[k]]; let r = 9; if (s.length === 3) r = [0, 1, 2].filter(i => s[i] !== k[i]).length; else if (s.length === 2) r = [0, 1, 2].some(i => k.slice(0, i) + k.slice(i + 1) === s) ? 1 : 9; else r = [0, 1, 2, 3].some(i => s.slice(0, i) + s.slice(i + 1) === k) ? 1 : 9; if (r === 1) o.add(MJ[k]); } return [...o]; };
   const M = W.flatMap(w => { const s = svedi(w.s), t = MJ[s] != null; return blizu(s).map(m => ({ ...w, m, t })); });   // t: oznaka pročitana tačno; ostale mogu imati jedno pogrešno slovo
@@ -87,26 +95,13 @@ async function grafikon(P, W) {
   let a = Math.min(...U.map(u => u.i)), b = Math.max(...U.map(u => u.i)); const im = i => { const s = sl.find(s => s.i === i); return s && s.h > vh * .3; };
   while (b - a < 11 && (im(a - 1) || im(b + 1))) { if (im(b + 1)) b++; else a--; }
   const niz = []; for (let i = a; i <= b; i++) niz.push(sl.find(s => s.i === i) || { h: 0, i }); if (niz.length < 6) return null;
-  // brojevi iznad stubića: uvećan isječak, samo cifre
-  const vrh = Math.min(...niz.filter(s => s.h).map(s => s.g)) - vh * 3, dno = Math.max(...niz.map(s => s.d || 0)) || Y(a), lx = X(a) - dx * .75, sx = X(b) + dx * .75, uv = Math.min(4, Math.max(.8, 34 / vh));
-  const isj = platno(Math.round((sx - lx) * uv), Math.round((dno - vrh) * uv)), g = isj.getContext('2d'); g.imageSmoothingQuality = 'high'; g.fillStyle = '#fff'; g.fillRect(0, 0, isj.width, isj.height); g.drawImage(P.c, lx, vrh, sx - lx, dno - vrh, 0, 0, isj.width, isj.height);
-  g.fillStyle = '#fff'; for (const s of niz) if (s.h) g.fillRect((X(s.i) - dx * .45 - lx) * uv, (s.g - vh * .12 - vrh) * uv, dx * .9 * uv, isj.height);   // stubići se obrišu da ne smetaju
-  const B = (await citaj(isj, 11, { tessedit_char_whitelist: '0123456789.' })).map(w => ({ v: broj(w.s.replace(/\.$/, '')), x: w.x / uv + lx, y1: w.y1 / uv + vrh, c: w.c })).filter(w => w.v > 0);
-  for (const s of niz) if (s.h) { const k = B.filter(w => Math.abs(w.x - X(s.i)) < dx * .35 && s.g - w.y1 < vh * 1.6 && s.g - w.y1 > -vh * .8).sort((p, q) => q.c - p.c)[0]; s.v = k ? k.v : NaN; } else s.v = NaN;
-  // brojevi koji nisu pročitani u nizu čitaju se jedan po jedan
-  for (const s of niz) if (s.h && !(s.v > 0)) {
-    const w = dx * .92, h = vh * 2.1, z = Math.min(4, Math.max(1, 40 / vh)), m = platno(Math.round(w * z) + 40, Math.round(h * z) + 30), t = m.getContext('2d'); t.fillStyle = '#fff'; t.fillRect(0, 0, m.width, m.height); t.imageSmoothingQuality = 'high';
-    t.drawImage(P.c, X(s.i) - w / 2, s.g - vh * .15 - h, w, h, 20, 15, m.width - 40, m.height - 30);
-    const c = (await citaj(m, 7, { tessedit_char_whitelist: '0123456789.' })).filter(q => q.c > 30); if (c.length === 1) s.v = broj(c[0].s.replace(/^\.|\.$/g, ''));
-  }
-  // visina i broj moraju da se slažu; razmjera je ona oko koje se složi najviše stubića
-  const odn = niz.filter(s => s.h > 2 && s.v > 0).map(s => s.v / s.h); if (odn.length < 2) return null;
-  const k = odn.map(o => ({ o, n: odn.filter(q => Math.abs(q / o - 1) < .07).length })).sort((p, q) => q.n - p.n)[0]; 
-  // dovoljna su i dva broja ako se skoro savršeno slažu (mala slika), ostali se tada izmjere po visini
-  if (k.n < 3 && !(k.n === 2 && niz.filter(s => s.h > vh * 2 && s.v >= 100 && Math.abs(s.v / s.h / k.o - 1) < .02).length === 2)) return null;
-  const isti = odn.filter(q => Math.abs(q / k.o - 1) < .07), raz = isti.reduce((s, q) => s + q, 0) / isti.length;
+  const q = puna.q, g0 = puna.siva ||= siva(puna.c), pt = i => (X(i + .5) - X(i - .5)) * q / 19.358, nk = (Y(b) - Y(a)) / (X(b) - X(a)), ck = 1 / Math.hypot(1, nk);
+  const hv = dx * q / 19.358 / ck, ex = niz.map(() => ({ x: hv * ck, y: hv * nk * ck })), ey = ex.map(e => ({ x: e.y, y: -e.x }));
+  const baza = niz.map((s, j) => { const x = X(s.i) * q + (puna.x || 0), y = Y(s.i) * q + (puna.y || 0); return { x: x + ey[j].x * 6.74, y: y + ey[j].y * 6.74 }; });
+  const C = procitajCifre(g0, baza, ex, ey, niz.map(s => !s.h));
   const mjesec = i => ((best.a.m + i) % 12 + 12) % 12;
-  return { vr: niz.map(s => { const v = Math.round(s.h * raz); return s.v > 0 && Math.abs(s.v - v) <= Math.max(3 * raz, v * .07) ? s.v : v; }), prvi: mjesec(a), sig: isti.length / niz.length };
+  if (!C) return null;
+  return { vr: C.rez.map(r => r.v), prvi: mjesec(a), nesigurni: C.rez.map((r, j) => r.siguran ? -1 : j).filter(j => j >= 0) };
 }
 
 /* ---------- brojevi iz teksta ---------- */
@@ -140,11 +135,62 @@ function izTeksta(C) {   // C: isti račun pročitan na dva načina, svaki daje 
   const ukupno = uk.sort((a, b) => uk.filter(x => x === b).length - uk.filter(x => x === a).length)[0] || null;
   const sa = N.map(v => { const o = Math.round(v / .0117) / 100; return { v, t: (ima(o) ? 2 : 0) + (ima(Math.round(o * 17) / 100) ? 1 : 0) + (ukupno && v <= ukupno + .02 && v > ukupno * .93 ? 1 : 0) }; }).filter(x => x.t >= 3).sort((a, b) => b.t - a.t || b.v - a.v)[0];
   const red = L.map(l => l.match(/(?:знос\s*са|znos\s*sa?)\s*\S{2,4}-?\s*\S{1,3}\s*:?\s*([\d.]*\d,\d{2})/i)).find(Boolean);
-  r.iznos = sa ? sa.v : red ? broj(red[1]) : ukupno;
+  r.ukupno = ukupno; r.iznosSiguran = !!sa; r.iznos = sa ? sa.v : red ? broj(red[1]) : ukupno;
   const m = T.match(/(?:ериод|eriod)[^\d]{0,20}(\d{1,2})[.,]\s?(\d{1,2})[.,]?\s*[-–—]\s*(\d{1,2})[.,]\s?(\d{1,2})[.,]\s?(20\d{2})/i) || T.match(/(?:ериоду|eriodu)()()()[^\d]{0,4}(\d{1,2})\/(20\d{2})/i);
   if (m && +m[4] >= 1 && +m[4] <= 12) r.period = { mjesec: +m[4], godina: +m[5] };
   r.izvor = /Републике\s+Српске|ers[.,]ba/i.test(T) ? 'ERS' : /Elektroprivreda BiH|elektroprivreda[.,]ba/i.test(T) ? 'EP BiH' : /HZ HB|ephzhb/i.test(T) ? 'EP HZHB' : '';
   return r;
+}
+
+/* ERS račun ima uvijek isti raspored. Riječi obrasca i njihovo mjesto na papiru (pt); kad se nađu na slici,
+   zna se gdje je šta: grafikon, osnovica, iznos sa PDV-om, tabela potrošnje. */
+const SIDRA = 'ДИРКЦИЈА 95 46,ЈАВНО 142 46,СНАБДИЈВАЊ 185 46,НРГИЈОМ 254 46,СТЕПЕ 86 56,СТЕПАНОВИЋА 129 56,ДОДАТН 431 71,ИНФОРМАЦИЈ 469 71,БСПЛАТНА 389 78,ЛИНИЈА 437 78,ПРИЈАВА 501 78,КВАРА 526 78,ПЕРИОД 75 144,УГОВОР 34 172,ПОТПУНОМ 79 172,СНАБДИЈЕВАЊУ 131 172,ОЧИТАНЕ 47 214,ВРИЈЕДНОСТИ 91 214,НАЗИВ 31 228,АДРЕСА 33 242,ДОМАЋИНСТВА 64 256,СТАЊЕ 237 256,ЗАДУЖЕЊЕ 464 261,УТРОШЕНО 392 265,ПРЕТХОДНО 232 269,ОДОБРЕЊЕ 464 269,КОНСТАНТА 106 273,ПРЕНОСНА 268 321,ДИСТРИБУТИВНА 366 321,МЈЕРНО 92 325,НАКНАДЕ 443 325,ЕЛЕКТРИЧНЕ 180 427,УСЛУГУ 411 426,СНАБДИЈЕВАЊА 455 426,ЗАЈЕДНИЧКА 372 440,БИЈЕЛА 146 477,ПЛАВА 201 477,ЦРВЕНА 256 477,ПДВОМ 388 474,УКУПАН 356 496,ФИНАНСИЈСКЕ 362 510,ПРОМЈЕНЕ 405 510,ОБРАЧУНСКОМ 454 510,ПЕРИОДУ 496 510,ПРЕТХОДНИ 359 521,КОРЕКЦИЈЕ 358 532,РЕДОВНОЈ 460 566,ПОТРОШЊИ 494 566,ОСТАЛИМ 459 579,КАРТИЦАМА 492 579,ЗАКЉУЧНИ 359 591,НАПОМЕНА 357 606,ПУНОВАЖАН 419 606,ПОТПИСА 460 606,ПЕЧАТА 491 606,КАШЊЕЊЕ 526 606,ПЛАЋАЊУ 560 606,ОБРАЧУНАВА 376 612,ГЛАВНОГ 479 612,КАМАТНОЈ 525 612,СТОПИ 547 612,ДНЕВНО 350 618,ЗАКОНОМ 410 618,ЗАТЕЗНОЈ 439 618,КАМАТИ 461 618,ОБНОВЉИВЕ 363 630,ИЗВОРЕ 389 630,ПОРЕСКА 473 635,ОСНОВИЦА 499 635,УТВРЂЕНА 526 635,ОДРЕДБАМА 355 641,ЧЛАНА 380 641,ЗАКОНА 434 641,МОЖЕТЕ 430 647,УЛОЖИТИ 455 647,ПРИЗНАНИЦА 94 665,УПЛАТНИЦА 321 664,ГОТОВИНСКО 395 664,БРОЈЕВИ 350 673,УПИСАТИ 354 750,ЈЕДАН 379 750,ПОЗИВ 353 792'.split(',').map(s => { const [r, x, y] = s.split(' '); return { r, x: +x, y: +y }; });
+/* papir → slika oko tačke (x0, y0) na papiru: { O, e, f } pa je slika = O + e·(x − x0) + f·(y − y0) */
+function smjesti(R, x0, y0) {
+  const K = []; for (const w of R) { const s = w.s.replace(/[^А-ЯЈЉЊЂЋЏа-яјљњђћџ]/g, '').toUpperCase(); if (s.length < 5) continue; const a = SIDRA.find(q => q.r === s); if (a) K.push({ a, x: w.x, y: w.y }); }
+  if (K.length < 4) return null; let best = null;
+  for (let i = 0; i < K.length; i++) for (let j = i + 1; j < K.length; j++) {   // sličnost iz dvije riječi, pa se broji ko se slaže
+    const p = K[i], q = K[j], dx = q.a.x - p.a.x, dy = q.a.y - p.a.y, d = dx * dx + dy * dy; if (d < 3600) continue; const X = q.x - p.x, Y = q.y - p.y, c = (X * dx + Y * dy) / d, s = (Y * dx - X * dy) / d; if (!(c > .5)) continue;
+    const L = K.filter(k => { const u = k.a.x - p.a.x, v = k.a.y - p.a.y; return Math.hypot(p.x + c * u - s * v - k.x, p.y + s * u + c * v - k.y) < c * (4 + Math.hypot(u, v) * .05); }); if (!best || L.length > best.length) best = L;
+  }
+  if (!best || best.length < 4) return null;
+  const A = [0, 0, 0, 0, 0, 0, 0, 0, 0], bx = [0, 0, 0], by = [0, 0, 0];   // najbliže riječi vrijede najviše, jer je papir slikan ukoso
+  for (const k of best) { const v = [1, k.a.x - x0, k.a.y - y0], w = Math.exp(-(v[1] ** 2 + v[2] ** 2) / 45000) + .01; for (let i = 0; i < 3; i++) { bx[i] += w * v[i] * k.x; by[i] += w * v[i] * k.y; for (let j = 0; j < 3; j++) A[i * 3 + j] += w * v[i] * v[j]; } }
+  const det = m => m[0] * (m[4] * m[8] - m[5] * m[7]) - m[1] * (m[3] * m[8] - m[5] * m[6]) + m[2] * (m[3] * m[7] - m[4] * m[6]), D = det(A), kr = b => [0, 1, 2].map(q => det(A.map((z, i) => i % 3 === q ? b[i / 3 | 0] : z)) / D), a = kr(bx), b = kr(by), e = { x: a[1], y: b[1] }, f = { x: a[2], y: b[2] };
+  const o = Math.hypot(e.x, e.y) / Math.hypot(f.x, f.y); return o > .8 && o < 1.25 ? { O: { x: a[0], y: b[0] }, e, f, n: best.length } : null;
+}
+/* grafikon po mjestu na obrascu: 12 stubića na poznatim razmacima, mjeseci slijede iz perioda računa */
+function poObrascu(R, puna, period) {
+  const M = period && smjesti(R, 185, 615); if (!M || M.n < 8) return null; const q = puna.q, sv = puna.siva ||= siva(puna.c), T = (x, y) => ({ x: (M.O.x + M.e.x * (x - 185) + M.f.x * (y - 615)) * q, y: (M.O.y + M.e.y * (x - 185) + M.f.y * (y - 615)) * q });
+  // osa grafikona: tamna linija između stubića (tamo iznad i ispod nje nema ničega); traži se visina i nagib
+  let b = { v: -1 }; for (let a = -.02; a <= .0201; a += .005) for (let y = 622; y <= 642; y += .25) { let v = 0; for (let i = 0; i < 11; i++) { const x = 79.03 + 19.358 * (i + .5), yy = y + a * (x - 185), s = u => { const p = T(x, yy + u); return sv(p.x, p.y); }; v += Math.min(60, Math.max(0, Math.min(s(-1.6), s(1.6)) - s(0))); } if (v > b.v) b = { v, a, y }; }
+  // vodoravno: stubići tamni, razmaci svijetli
+  let c = { v: -1e9 }; for (let d = -9; d <= 9; d += .25) { let v = 0; for (let i = 0; i < 12; i++) for (const h of [.9, 1.5]) { const s = u => { const x = 79.03 + 19.358 * i + d + u, p = T(x, b.y + b.a * (x - 185) - h); return sv(p.x, p.y); }; v += s(-9.68) + s(9.68) - s(-5) - s(5); } if (v > c.v) c = { v, d }; }
+  const baza = [], ex = [], ey = []; for (let i = 0; i < 12; i++) { const x = 79.03 + 19.358 * i + c.d; baza.push(T(x, b.y + b.a * (x - 185))); const e = { x: (M.e.x + M.f.x * b.a) * q, y: (M.e.y + M.f.y * b.a) * q }; ex.push(e); ey.push({ x: -M.f.x * q, y: -M.f.y * q }); }
+  const C = procitajCifre(sv, baza, ex, ey, baza.map(() => false));
+  return C && { vr: C.rez.map(r => r.v), prvi: period.mjesec - 1, nesigurni: C.rez.map((r, j) => r.siguran ? -1 : j).filter(j => j >= 0) };
+}
+/* Osnovica, iznos sa PDV-om i tabela potrošnje izrežu se iz originalne slike i čitaju posebno. Vrijedi samo ono što se računski slaže. */
+async function provjeriRedove(R, puna, t) {
+  const M = smjesti(R, 450, 470); if (!M) return; const q = puna.q, z0 = v => ({ x: v.x * q, y: v.y * q }), e = z0(M.e), f = z0(M.f), O = z0(M.O), sv = puna.siva ||= siva(puna.c);
+  const traka = async (x0, x1, y, h) => {
+    const z = 6, w = Math.round((x1 - x0) * z), H = Math.round(h * z), c = platno(w + 40, H + 30), g = c.getContext('2d'), V = new Float32Array(w * H); for (let j = 0; j < H; j++) for (let i = 0; i < w; i++) { const u = x0 + i / z - 450, v = y - 470 + (j - H / 2) / z; V[j * w + i] = sv(O.x + e.x * u + f.x * v, O.y + e.y * u + f.y * v); }
+    const P = V.slice().sort(), pap = P[Math.floor(P.length * .8)], tam = P[Math.floor(P.length * .01)], I = g.createImageData(w, H); for (let i = 0; i < V.length; i++) { const v = Math.max(0, Math.min(255, (V[i] - tam) / Math.max(10, pap * .97 - tam) * 255)); I.data[i * 4] = I.data[i * 4 + 1] = I.data[i * 4 + 2] = v; I.data[i * 4 + 3] = 255; }
+    g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.putImageData(I, 20, 15); return (await citaj(c, 7, { tessedit_char_whitelist: '0123456789,' })).map(w => w.s).join(' ');
+  };
+  const N = s => (s.match(/\d[\d.]*(?:,\d+)?/g) || []).map(broj);
+  // red se čita na više visina, a iznos vrijedi tek kad ga potvrde bar dva druga broja sa računa, tačno u cent:
+  // osnovica (iznos = osnovica + 17%), sam red iznosa, PDV, i zatezna kamata (ukupno − kamata = iznos)
+  const BZ = [], PD = [], SA = [], KA = [], C = [[], [], [], [], [], []], cent = s => (s.match(/\d+,\d\d(?!\d)|\d{3,6}/g) || []).flatMap(x => { const v = +x.replace(',', ''); return [...new Set([v, v % 100000, v % 10000])]; }), uk = t.ukupno ? Math.round(t.ukupno * 100) : 0;
+  for (const dy of [0, 1.6, -1.6, .8, -.8]) {
+    for (const [L, y] of [[BZ, 452.1], [PD, 463.1], [SA, 474.1], [KA, 485.1]]) L.push(...cent(await traka(520, 576, y + dy, 9.6)));
+    const O = new Map(); for (const s of new Set([...BZ.map(b => b + Math.round(b * .17)), ...SA])) { if (s < 500 || uk && (s > uk || s < uk * .85)) continue; let o = 0; if (BZ.some(b => b + Math.round(b * .17) === s)) o += 2; if (SA.includes(s)) o += 2; if (uk && KA.includes(uk - s)) o += 2; if (PD.some(p => Math.round((s - p) * .17) === p)) o++; O.set(s, o); }
+    const K = [...O].sort((a, b) => b[1] - a[1]); if (K.length && K[0][1] >= (dy === -.8 ? 4 : 5) && !(K[1] && K[1][1] === K[0][1])) { t.iznos = K[0][0] / 100; t.iznosSiguran = true; break; }
+  }
+  if (!t.sigurno) for (const dy of [0, 1.6, -1.6, .8, -.8]) {
+    for (const [k, [a, b]] of [[24, 71], [75, 120], [124, 175], [179, 226], [229, 280]].entries()) C[k].push(...N(await traka(a, b, 460.1 + dy, 9.6)));
+    const x = C[4].find(u => u >= 5 && u % 1 === 0 && C[0].some(a => C[2].some(b => a + b === u && C[1].some(p => Math.abs(a / u * 100 - p) < .011)))); if (x) { t.trenutni = x; t.sigurno = true; break; }
+  }
 }
 
 /* ---------- glavni ulaz ---------- */
@@ -161,14 +207,23 @@ export async function procitajSliku(izvor) {
   // drugo čitanje traži razbacan tekst (brojevi u tabelama i na grafikonu)
   const P = prvo, W2 = await citaj(P.c, 11); NAKOS = nagib(W);
   // sitan grafikon (slika manje rezolucije): nađi naslov „Dijagram“ i pročitaj uvećan isječak ispod njega
+  const ok = okreni(bmp, w0, h0, smjer), puna = { c: ok.c, q: ok.w / P.w };
   const uvecan = async () => {
-    const n = [...W, ...W2].find(w => /ијаграм|ijagram/i.test(w.s)); if (!n) return null;
-    const s = n.x1 - n.x0, x = Math.max(0, n.x0 - s * 3.2), y = n.y1, w = Math.min(P.w - x, s * 11.5), h = Math.min(P.h - y, s * 2.9), k = Math.min(4, 2600 / w), ok = okreni(bmp, w0, h0, smjer), q = ok.w / P.w;
+    const n = [...W, ...W2].find(w => /ијаграм|ijagram/i.test(w.s)), sm = smjesti([...W, ...W2], 177, 615); if (!n && !sm) return null;
+    let x, y, w, h;
+    if (sm) { const T = [[22, 577], [332, 577], [22, 652], [332, 652]].map(([a, b]) => ({ x: sm.O.x + sm.e.x * (a - 177) + sm.f.x * (b - 615), y: sm.O.y + sm.e.y * (a - 177) + sm.f.y * (b - 615) })); x = Math.max(0, Math.min(...T.map(p => p.x))); y = Math.max(0, Math.min(...T.map(p => p.y))); w = Math.min(P.w, Math.max(...T.map(p => p.x))) - x; h = Math.min(P.h, Math.max(...T.map(p => p.y))) - y; }
+    else { const s = n.x1 - n.x0; x = Math.max(0, n.x0 - s * 3.2); y = n.y1; w = Math.min(P.w - x, s * 11.5); h = Math.min(P.h - y, s * 2.9); }
+    const k = Math.min(4, 2600 / w), q = puna.q;
     const c = platno(Math.round(w * k), Math.round(h * k)), g = c.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(ok.c, x * q, y * q, w * q, h * q, 0, 0, c.width, c.height);
-    const I = ocisti(c, c.width, c.height, 9); return grafikon(I, await citaj(I.c, 11));
+    const I = ocisti(c, c.width, c.height, 9); return grafikon(I, await citaj(I.c, 11), { c: ok.c, siva: puna.siva, q: q / k, x: x * q, y: y * q });
   };
-  let G = null; try { G = await grafikon(P, W2) || await grafikon(P, W) || await uvecan(); } catch (e) { console.warn(e); }
   const t = izTeksta([W, W2].map(X => redovi(X.filter(w => w.c > 15))));
+  // grafikon: prvo po mjestu na obrascu, a ako neki broj nije siguran, još jednom po oznakama mjeseci
+  let G = null; try {
+    G = poObrascu([...W, ...W2], puna, t.period);
+    if (!G || G.nesigurni.length) { const H = await grafikon(P, W2, puna) || await grafikon(P, W, puna) || await uvecan(); if (H && (!G || H.nesigurni.length < G.nesigurni.length)) G = H; }
+  } catch (e) { console.warn(e); }
+  try { await provjeriRedove([...W, ...W2], puna, t); } catch (e) { console.warn(e); }
   const res = { ok: false, izvor: t.izvor, mjeseci: G ? G.vr : [], trenutni: t.trenutni, iznos: t.iznos, cijena: null, period: t.period || null, napomena: '', slika: true };
   if (G) {   // mjesec računa je onaj poslije zadnjeg stubića
     const mj = (G.prvi + G.vr.length) % 12 + 1, sad = new Date();
@@ -176,7 +231,7 @@ export async function procitajSliku(izvor) {
   }
   if (res.iznos && res.trenutni) res.cijena = res.iznos / res.trenutni;
   zavrsi(res);
-  const nesigurno = !t.sigurno || !G || G.sig < .5;
+  const nesigurno = !t.sigurno || t.izvor === 'ERS' && !t.iznosSiguran || !G || G.nesigurni.length;
   if (res.ok && !res.napomena) res.napomena = nesigurno ? 'Sliku nismo mogli potpuno pročitati. Provjerite brojeve sa računom i ispravite ih ako treba.' : '';
   return res;
 }
