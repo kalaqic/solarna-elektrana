@@ -162,8 +162,7 @@ input:focus,textarea:focus{outline:none;border-color:var(--ink)}
 
 /* sljeme na mapi */
 /* linija kojom se pomjera cijela oznaka krova */
-.leaflet-container path.vuci{pointer-events:stroke;cursor:move;touch-action:none;transition:stroke-opacity .15s}
-.leaflet-container path.vuci:hover,.leaflet-container path.vuci.drzi{stroke-opacity:.28}
+.leaflet-container path.vuci{pointer-events:stroke;cursor:move;touch-action:none}
 .rbtn{background:none;border:0}
 .rbtn i{position:absolute;inset:4px;display:grid;place-items:center;border-radius:50%;background:#fff;color:var(--ink);border:1px solid var(--ink);box-shadow:0 1px 5px rgba(0,0,0,.35);cursor:pointer;transition:transform .15s}
 .rbtn:hover i,.rbtn:active i{transform:scale(1.1)}
